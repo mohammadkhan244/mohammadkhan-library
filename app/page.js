@@ -1,7 +1,8 @@
 import Script from 'next/script';
 import { getLibrary, getNotionBooks, getStoryExcerpt } from '../lib/notion';
 import HeroScene from '../components/HeroScene';
-import questionsRaw from '../data/questions.json';
+import { copy } from '../data/copy';
+import threadQuestions from '../data/thread-questions.json';
 
 export const revalidate = 3600;
 
@@ -91,6 +92,84 @@ function LabTile() {
   );
 }
 
+// ── SVG marks for Wander cards ────────────────────────────────
+
+function StoryMark() {
+  return (
+    <svg width="32" height="40" viewBox="0 0 32 40" fill="none" aria-hidden="true">
+      <rect x="2" y="2" width="20" height="28" rx="2"
+            fill="rgba(255,255,255,0.15)" stroke="rgba(255,255,255,0.5)" strokeWidth="1.5"/>
+      <path d="M18 2 L22 2 L22 8 Z" fill="rgba(255,255,255,0.3)"/>
+      <path d="M18 2 L18 8 L22 8" fill="none" stroke="rgba(255,255,255,0.5)" strokeWidth="1.5"/>
+      <line x1="6" y1="13" x2="18" y2="13" stroke="rgba(255,255,255,0.6)" strokeWidth="1.5" strokeLinecap="round"/>
+      <line x1="6" y1="18" x2="18" y2="18" stroke="rgba(255,255,255,0.6)" strokeWidth="1.5" strokeLinecap="round"/>
+      <line x1="6" y1="23" x2="13" y2="23" stroke="rgba(255,255,255,0.6)" strokeWidth="1.5" strokeLinecap="round"/>
+    </svg>
+  );
+}
+
+function NewsletterMark() {
+  return (
+    <svg width="38" height="28" viewBox="0 0 38 28" fill="none" aria-hidden="true">
+      <rect x="1" y="1" width="36" height="26" rx="2"
+            fill="rgba(0,0,0,0.08)" stroke="rgba(0,0,0,0.4)" strokeWidth="1.5"/>
+      <path d="M1 1 L19 16 L37 1" fill="none" stroke="rgba(0,0,0,0.4)"
+            strokeWidth="1.5" strokeLinejoin="round"/>
+    </svg>
+  );
+}
+
+function BookMark() {
+  return (
+    <svg width="52" height="32" viewBox="0 0 52 32" fill="none" aria-hidden="true">
+      <rect x="2"  y="2" width="8"  height="26" rx="1.5" fill="rgba(255,255,255,0.3)"/>
+      <rect x="13" y="6" width="6"  height="22" rx="1.5" fill="rgba(255,255,255,0.25)"/>
+      <rect x="22" y="1" width="9"  height="27" rx="1.5" fill="rgba(255,255,255,0.3)"/>
+      <rect x="34" y="5" width="7"  height="23" rx="1.5" fill="rgba(255,255,255,0.25)"/>
+      <rect x="44" y="3" width="6"  height="25" rx="1.5" fill="rgba(255,255,255,0.2)"/>
+      <line x1="0" y1="29.5" x2="52" y2="29.5" stroke="rgba(255,255,255,0.3)" strokeWidth="1"/>
+    </svg>
+  );
+}
+
+function WanderCard({ type, items }) {
+  const item = items[0];
+  const n = items.length;
+  const isExt = item.url?.startsWith('http');
+  const typeLabels    = { story: 'STORY', newsletter: 'NEWSLETTER', book: 'BOOK I READ' };
+  const anotherLabels = { story: 'Another story', newsletter: 'Another post', book: 'Another book' };
+  return (
+    <div className="fd-wcard" data-card-type={type}>
+      <div className={`fd-wcard-top fd-wcard-top--${type}`}>
+        {type === 'story'      && <StoryMark />}
+        {type === 'newsletter' && <NewsletterMark />}
+        {type === 'book'       && <BookMark />}
+      </div>
+      <div className="fd-wcard-body">
+        <span className="fd-wcard-type">{typeLabels[type]}</span>
+        {item.url ? (
+          <a id={`wcard-${type}-link`} href={item.url} className="fd-wcard-title"
+             {...(isExt ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
+            {item.t}
+          </a>
+        ) : (
+          <span id={`wcard-${type}-link`} className="fd-wcard-title">{item.t}</span>
+        )}
+        {item.why && <p id={`wcard-${type}-why`} className="fd-wcard-why">{item.why}</p>}
+      </div>
+      <div className="fd-wcard-foot">
+        <span id={`wcard-${type}-count`} className="fd-wcard-count">1 of {n}</span>
+        {n > 1 && (
+          <button className="fd-wcard-another" data-another={type}
+                  aria-label={anotherLabels[type]} type="button">
+            Another ↻
+          </button>
+        )}
+      </div>
+    </div>
+  );
+}
+
 // ── Page ──────────────────────────────────────────────────────
 
 export default async function FrontDoor() {
@@ -102,8 +181,6 @@ export default async function FrontDoor() {
   const dayIdx = Math.floor(Date.now() / 86400000);
   const now = new Date();
   const dayOfYear = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
-  const qIdx = dayOfYear % questionsRaw.length;
-  const dailyQuestion = questionsRaw[qIdx];
 
   // "A few ways in" — Train entry
   const threadGlimpse = pickThreadGlimpse(data.stories, dayIdx);
@@ -119,26 +196,29 @@ export default async function FrontDoor() {
     } catch { /* excerpt optional */ }
   }
 
-  // "Currently exploring" — per-thread pools from stories, newsletter, books
+  // "Wander" — per-thread pools from stories, newsletter, books
   const threadPool = {};
   function _add(th, item) { (threadPool[th] = threadPool[th] || []).push(item); }
 
   for (const s of data.stories) {
     if (s.f === 'Anthology') continue;
     for (const th of (s.thread || []))
-      _add(th, { type: 'STORY', t: s.t, url: s.url, d: s.d, why: s.why || '', key: s.nid || s.t });
+      _add(th, { type: 'STORY', t: s.t, url: s.url, d: s.d, why: s.why || '' });
   }
   for (const p of data.posts) {
     for (const th of (p.thread || []))
-      _add(th, { type: 'NEWSLETTER', t: p.t, url: p.url, d: p.d, why: p.why || '', key: 'nl-' + p.url });
+      _add(th, { type: 'NEWSLETTER', t: p.t, url: p.url, d: p.d, why: p.why || '' });
   }
   for (const b of notionBooks) {
     for (const th of (b.thread || []))
-      _add(th, { type: 'BOOK I READ', t: b.t, url: b.url || '', d: b.d || '', why: b.why || '', key: 'bk-' + b.t });
+      _add(th, { type: 'BOOK I READ', t: b.t, url: b.url || '', d: b.d || '', why: b.why || '' });
   }
 
   const eligibleThreads = [];
   for (const [threadName, pool] of Object.entries(threadPool)) {
+    if (!threadQuestions[threadName]) continue;
+    const visitorQuestion = threadQuestions[threadName];
+
     // De-dupe: newsletter loses to story with the same normalized title
     const storyNorms = new Set(
       pool.filter(i => i.type === 'STORY').map(i => normalizeTitle(i.t))
@@ -156,30 +236,28 @@ export default async function FrontDoor() {
     );
     for (const k of Object.keys(byType)) sortItems(byType[k]);
 
-    // Pick: story, newsletter, book, then 2nd story as 4th slot
-    const picks = [
-      byType['STORY']?.[0],
-      byType['NEWSLETTER']?.[0],
-      byType['BOOK I READ']?.[0],
-      byType['STORY']?.[1],
-    ].filter(Boolean).slice(0, 4);
-    if (picks.length < 3) continue;
-
-    // Strip display prefixes (after de-dup, which used raw titles via normalizeTitle)
-    const items = picks.map(item => ({
-      ...item,
-      t: item.t
-        .replace(/^Week\s+[\d-]+\s*:\s*/i, '')
-        .replace(/^\[(?:Essay|Short Story)\]\s*/i, '')
-        .trim(),
+    const stripTitle = t => t
+      .replace(/^Week\s+[\d-]+\s*:\s*/i, '')
+      .replace(/^\[(?:Essay|Short Story)\]\s*/i, '')
+      .trim();
+    const makeItems = type => (byType[type] || []).slice(0, 12).map(item => ({
+      t: stripTitle(item.t), url: item.url, why: item.why,
     }));
 
-    eligibleThreads.push({ name: threadName, items });
+    const story      = makeItems('STORY');
+    const newsletter = makeItems('NEWSLETTER');
+    const book       = makeItems('BOOK I READ');
+
+    if (story.length + newsletter.length + book.length < 3) continue;
+
+    eligibleThreads.push({ name: threadName, visitorQuestion, story, newsletter, book });
   }
   eligibleThreads.sort((a, b) => a.name.localeCompare(b.name));
   const tIdx = eligibleThreads.length > 0 ? dayOfYear % eligibleThreads.length : 0;
+  const initialThread = eligibleThreads.length > 0 ? eligibleThreads[tIdx] : null;
 
-  const questionsJson = JSON.stringify(questionsRaw).replace(/</g, '\\u003c');
+  const wanderJson = JSON.stringify({ threads: eligibleThreads, initialIdx: tIdx })
+    .replace(/</g, '\\u003c');
 
   return (
     <>
@@ -227,19 +305,9 @@ export default async function FrontDoor() {
           </h1>
           <p className="fd-subline">Engineer and writer. I&apos;m curious how things work, and why they go wrong.</p>
 
-          <div className="fd-question-box">
-            <p className="fd-q-label">QUESTIONS WORTH EXPLORING</p>
-            <div className="fd-q-row">
-              <p id="question-text" className="fd-q-text">{dailyQuestion.text}</p>
-              <a id="q-link" href={dailyQuestion.href} className="fd-q-link">{dailyQuestion.linkText} →</a>
-            </div>
-            <button id="next-question" className="fd-q-btn" aria-label="Show another question"
-                    title="Show another question">↺</button>
-          </div>
-
           <div className="fd-hero-actions">
-            <a href="/train" className="fd-btn-primary">Start wandering →</a>
-            <a href="/work"  className="fd-btn-outlined">Work with me →</a>
+            <a href="#wander" className="fd-btn-primary">{copy.startWandering} →</a>
+            <a href="/work"   className="fd-btn-outlined">Work with me →</a>
           </div>
         </div>
 
@@ -294,68 +362,42 @@ export default async function FrontDoor() {
         </a>
       </section>
 
-      {/* ── Currently exploring ── */}
-      {eligibleThreads.length > 0 && (
-        <section className="fd-exploring band" aria-label="Currently exploring">
-          <p className="fd-exp-label">CURRENTLY EXPLORING</p>
-
-          <div className="fd-exp-panels">
-            {eligibleThreads.map((thread, i) => (
-              <div
-                key={thread.name}
-                className="fd-exp-panel"
-                aria-hidden={i !== tIdx ? 'true' : undefined}
-              >
-                <h2 className="fd-exp-thread" tabIndex={-1} aria-live="polite">
-                  {thread.name}
-                </h2>
-                <p className="fd-exp-desc">A question I keep returning to, and what I&apos;ve made and read about it.</p>
-                {thread.items.length > 0 && (
-                  <div className="fd-exp-list">
-                    {thread.items.map(item => {
-                      const isExt = item.url?.startsWith('http');
-                      const inner = (
-                        <>
-                          <span className="fd-exp-item-type">{item.type}</span>
-                          <span className="fd-exp-item-title">{item.t}</span>
-                          {item.why && <span className="fd-exp-item-why">{item.why}</span>}
-                        </>
-                      );
-                      return item.url ? (
-                        <a
-                          key={item.key}
-                          href={item.url}
-                          className="fd-exp-item"
-                          {...(isExt ? { target: '_blank', rel: 'noopener noreferrer' } : {})}
-                        >
-                          {inner}
-                        </a>
-                      ) : (
-                        <div key={item.key} className="fd-exp-item">
-                          {inner}
-                        </div>
-                      );
-                    })}
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-
-          <div className="fd-exp-actions">
-            <a href="/train" className="fd-btn-ride">Ride this line →</a>
-            {eligibleThreads.length >= 2 && (
-              <button id="exp-shuffle" type="button" className="fd-btn-outlined" style={{gap:'6px'}}>
-                Another question
-                <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor"
-                     strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
-                  <path d="M3 12a9 9 0 1 0 9-9 9.75 9.75 0 0 0-6.74 2.74L3 8"/>
-                  <path d="M3 3v5h5"/>
-                </svg>
-              </button>
-            )}
-            <a href={LINKEDIN_URL} target="_blank" rel="noopener noreferrer"
-               className="fd-btn-outlined">Have your own take? Let&apos;s talk →</a>
+      {/* ── Wander ── */}
+      {initialThread && (
+        <section id="wander" className="fd-exploring band" aria-label="Wander">
+          <p className="fd-exp-label">A QUESTION WORTH ASKING</p>
+          <div className="fd-wander-inner">
+            <h2 id="wander-question" className="fd-wander-h2" tabIndex={-1} aria-live="polite">
+              {initialThread.visitorQuestion}
+            </h2>
+            <p id="wander-thread" className="fd-wander-thread">
+              THREAD: {initialThread.name}
+            </p>
+            <p className="fd-wander-intro">
+              I keep coming back to this question, too. Here&apos;s what I&apos;ve written, shared, and read along the way.
+            </p>
+            <div id="wander-cards" className="fd-wander-cards">
+              {initialThread.story.length      > 0 && <WanderCard type="story"      items={initialThread.story} />}
+              {initialThread.newsletter.length > 0 && <WanderCard type="newsletter" items={initialThread.newsletter} />}
+              {initialThread.book.length       > 0 && <WanderCard type="book"       items={initialThread.book} />}
+            </div>
+            <div className="fd-exp-actions">
+              <a id="wander-train" href="/train" className="fd-btn-outlined">
+                {copy.trainButton} →
+              </a>
+              {eligibleThreads.length >= 2 && (
+                <button id="wander-shuffle" type="button" className="fd-btn-outlined">
+                  Another question ↻
+                </button>
+              )}
+              <a href={LINKEDIN_URL} target="_blank" rel="noopener noreferrer"
+                 className="fd-btn-outlined">
+                {copy.talkButton} →
+              </a>
+            </div>
+            <p id="wander-idle" className="fd-wander-idle" aria-hidden="true">
+              {copy.idleLine}
+            </p>
           </div>
         </section>
       )}
@@ -370,6 +412,7 @@ export default async function FrontDoor() {
           <span aria-hidden="true">·</span>
           <a href={SUBSTACK_URL} target="_blank" rel="noopener noreferrer">Substack</a>
         </div>
+        <p className="fd-footer-byline">{copy.footer}</p>
       </footer>
 
       {/* ── Mobile bottom tab bar ── */}
@@ -410,9 +453,9 @@ export default async function FrontDoor() {
       </nav>
 
       <script
-        id="questions-data"
+        id="wander-data"
         type="application/json"
-        dangerouslySetInnerHTML={{ __html: questionsJson }}
+        dangerouslySetInnerHTML={{ __html: wanderJson }}
       />
       <Script src="/home.js" strategy="afterInteractive" />
     </>
