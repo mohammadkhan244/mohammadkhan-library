@@ -873,7 +873,7 @@ body:has([data-nook]){background:#0d1829}
 
 /* ── Currently exploring ── */
 .fd-exploring{background:var(--heat-0);border-top:1px solid var(--border);border-bottom:1px solid var(--border);padding-top:clamp(32px,4vw,56px);padding-bottom:clamp(32px,4vw,56px)}
-.fd-exp-label{font:700 11px 'Libre Franklin',system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.fd-exp-label{font:700 13px 'Libre Franklin',system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
 .fd-exp-panels{display:grid}
 .fd-exp-panels>*{grid-area:1/1}
 .fd-exp-panel{transition:opacity .2s}

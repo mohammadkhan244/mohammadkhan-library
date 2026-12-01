@@ -382,7 +382,7 @@ export default async function FrontDoor() {
               {initialThread.book.length       > 0 && <WanderCard type="book"       items={initialThread.book} />}
             </div>
             <div className="fd-exp-actions">
-              <a id="wander-train" href="/train" className="fd-btn-outlined">
+              <a id="wander-train" href={'/train?thread=' + encodeURIComponent(initialThread.name)} className="fd-btn-outlined">
                 {copy.trainButton} →
               </a>
               {eligibleThreads.length >= 2 && (

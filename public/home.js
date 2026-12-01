@@ -153,7 +153,7 @@
     var t = threads[state.ti];
     if (questionEl) questionEl.textContent = t.visitorQuestion;
     if (threadEl)   threadEl.textContent   = 'THREAD: ' + t.name;
-    if (trainEl)    trainEl.href           = '/train';
+    if (trainEl)    trainEl.href           = '/train?thread=' + encodeURIComponent(t.name);
   }
 
   /* ── Full swap with optional crossfade ─────────────────────── */
