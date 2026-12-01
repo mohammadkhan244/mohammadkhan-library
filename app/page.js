@@ -1,5 +1,5 @@
 import Script from 'next/script';
-import { getLibrary, getNotionBooks, getStoryExcerpt } from '../lib/notion';
+import { getLibrary, getNotionBooks } from '../lib/notion';
 import HeroScene from '../components/HeroScene';
 import { copy } from '../data/copy';
 import threadQuestions from '../data/thread-questions.json';
@@ -22,12 +22,6 @@ const SUBSTACK_URL = 'https://mohammadkhan.substack.com/';
 
 // ── Helpers ───────────────────────────────────────────────────
 
-function firstSentence(text) {
-  if (!text) return '';
-  const m = text.match(/^[^.!?]*[.!?]/);
-  return m ? m[0].trim() : text.slice(0, 120).trim();
-}
-
 function normalizeTitle(t) {
   return t
     .replace(/^Week\s+[\d-]+\s*:\s*/i, '')
@@ -35,21 +29,6 @@ function normalizeTitle(t) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
-}
-
-function pickThreadGlimpse(stories, dayIdx) {
-  const map = {};
-  for (const s of stories) {
-    for (const th of (s.thread || [])) {
-      (map[th] = map[th] || []).push(s);
-    }
-  }
-  const eligible = Object.entries(map).filter(([, ss]) => ss.length >= 3);
-  if (!eligible.length) return null;
-  const [threadName, ts] = eligible[dayIdx % eligible.length];
-  const start = (dayIdx * 3) % ts.length;
-  const three = [0, 1, 2].map(i => ts[(start + i) % ts.length].t);
-  return { threadName, glimpse: three.join(' → ') };
 }
 
 // ── SVG tiles for "A few ways in" ─────────────────────────────
@@ -178,23 +157,8 @@ export default async function FrontDoor() {
     getNotionBooks(),
   ]);
 
-  const dayIdx = Math.floor(Date.now() / 86400000);
   const now = new Date();
   const dayOfYear = Math.floor((now - new Date(now.getFullYear(), 0, 0)) / 86400000);
-
-  // "A few ways in" — Train entry
-  const threadGlimpse = pickThreadGlimpse(data.stories, dayIdx);
-
-  // "A few ways in" — Library entry
-  const latestStory = data.stories[0] || null;
-  let libGlimpse = latestStory?.t || '';
-  if (latestStory?.nid) {
-    try {
-      const exc = await getStoryExcerpt(latestStory.nid);
-      const sent = firstSentence(exc);
-      if (sent) libGlimpse = `${latestStory.t} — ${sent}`;
-    } catch { /* excerpt optional */ }
-  }
 
   // "Wander" — per-thread pools from stories, newsletter, books
   const threadPool = {};
@@ -255,6 +219,15 @@ export default async function FrontDoor() {
   eligibleThreads.sort((a, b) => a.name.localeCompare(b.name));
   const tIdx = eligibleThreads.length > 0 ? dayOfYear % eligibleThreads.length : 0;
   const initialThread = eligibleThreads.length > 0 ? eligibleThreads[tIdx] : null;
+
+  // "A few ways in" — Train chips (first 3 stories from today's Thread)
+  const trainChipTitles = initialThread?.story?.slice(0, 3).map(s => s.t) ?? [];
+
+  // "A few ways in" — Library counts sentence
+  const libSentence = copy.librarySentence
+    .replace('{stories}', data.stories.length)
+    .replace('{posts}',   data.posts.length)
+    .replace('{books}',   notionBooks.length);
 
   const wanderJson = JSON.stringify({ threads: eligibleThreads, initialIdx: tIdx })
     .replace(/</g, '\\u003c');
@@ -326,13 +299,14 @@ export default async function FrontDoor() {
           <TrainTile />
           <div className="fd-way-content">
             <span className="fd-way-title">Train of Thought</span>
-            <span className="fd-way-glimpse">
-              {threadGlimpse
-                ? `${threadGlimpse.threadName}: ${threadGlimpse.glimpse}`
-                : 'Pick a train. Each one takes you through my writing, stop by stop.'}
-            </span>
+            <span className="fd-way-sentence">{copy.trainSentence}</span>
+            {trainChipTitles.length > 0 && (
+              <span className="fd-way-chips">
+                {copy.exampleRideLabel}{' '}{trainChipTitles.join(' → ')}
+              </span>
+            )}
           </div>
-          <span className="fd-way-arrow" aria-hidden="true">→</span>
+          <span className="fd-way-pill">{copy.trainPill}</span>
         </a>
 
         {/* Library */}
@@ -340,11 +314,9 @@ export default async function FrontDoor() {
           <LibraryTile />
           <div className="fd-way-content">
             <span className="fd-way-title">Library</span>
-            <span className="fd-way-glimpse">
-              {libGlimpse || 'Stories, essays, tools and projects. One a week since 2020.'}
-            </span>
+            <span className="fd-way-sentence">{libSentence}</span>
           </div>
-          <span className="fd-way-arrow" aria-hidden="true">→</span>
+          <span className="fd-way-pill">{copy.libraryPill}</span>
         </a>
 
         {/* Lab */}
@@ -353,12 +325,9 @@ export default async function FrontDoor() {
           <LabTile />
           <div className="fd-way-content">
             <span className="fd-way-title">Lab</span>
-            <span className="fd-way-glimpse">
-              Story Map: a founder moving abroad wrote one day in his new city.
-              The loneliness he was leaving showed up in the story.
-            </span>
+            <span className="fd-way-sentence">{copy.labSentence}</span>
           </div>
-          <span className="fd-way-arrow" aria-hidden="true">→</span>
+          <span className="fd-way-pill">{copy.labPill}</span>
         </a>
       </section>
 
@@ -390,8 +359,7 @@ export default async function FrontDoor() {
                   Another question ↻
                 </button>
               )}
-              <a href={LINKEDIN_URL} target="_blank" rel="noopener noreferrer"
-                 className="fd-btn-outlined">
+              <a href="/work" className="fd-btn-outlined">
                 {copy.talkButton} →
               </a>
             </div>

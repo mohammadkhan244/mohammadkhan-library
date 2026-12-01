@@ -7,4 +7,13 @@ export const copy = {
   idleLine:       "Take your time. The train isn't going anywhere. (It's a train of thought. It physically can't.)",
   notFound:       "This train ain't stopping here.",
   footer:         'Made by one person, a lot of bad ideas, and several wrong turns.',
+
+  // "A few ways in" rows
+  trainSentence:    "Pick an idea and ride through three of my pieces. At the end, you get one question only that trip could ask.",
+  trainPill:        "Take a ride →",
+  exampleRideLabel: "Example ride:",
+  librarySentence:  "Everything I've made: {stories} stories, {posts} newsletter posts, and the {books} books I've read. Browse as covers, a shelf or a table.",
+  libraryPill:      "Browse →",
+  labSentence:      "See what I'm experimenting on: every tool and product I've built, laid out like film posters.",
+  labPill:          "Peek inside →",
 };
