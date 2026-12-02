@@ -320,8 +320,7 @@ export default async function FrontDoor() {
         </a>
 
         {/* Lab */}
-        <a href="https://story-graph-three.vercel.app/" className="fd-way-row"
-           target="_blank" rel="noopener noreferrer">
+        <a href="/lab" className="fd-way-row">
           <LabTile />
           <div className="fd-way-content">
             <span className="fd-way-title">Lab</span>

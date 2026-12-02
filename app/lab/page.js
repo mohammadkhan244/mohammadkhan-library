@@ -30,6 +30,45 @@ const HIDDEN = new Set([
   'test-your-2027-goal-before-it-costs-you-a-year-jan-9th',
 ]);
 
+// Slugs that have a hand-drawn poster in /tools/posters/
+const POSTER_SLUGS = new Set([
+  'orbit',
+  'the-reasoning-machine',
+  'write-your-future-early-warning-system',
+  'making-sense-of-the-future-season-1',
+  'making-sense-of-the-future-season-2',
+  'five-stories-strong-season-1',
+  'imagining-life-with-ai-pilot-webinar-run-of-show',
+]);
+
+function LabCard({ imgSrc, imgAlt, stage, title, line, href, pillText }) {
+  const isExt = href.startsWith('http');
+  return (
+    <article className="lb-card">
+      {imgSrc && (
+        <div className="lb-card-art">
+          <img src={imgSrc} alt={imgAlt} width={400} height={400} className="lb-card-img" />
+        </div>
+      )}
+      <div className="lb-card-body">
+        <span className={`lb-card-stage lb-card-stage--${stage === 'LIVE' ? 'live' : 'cooking'}`}>
+          {stage}
+        </span>
+        <h2 className="lb-card-title">{title}</h2>
+        {line && <p className="lb-card-line">{line}</p>}
+        <a
+          href={href}
+          className="lb-card-pill"
+          target={isExt ? '_blank' : undefined}
+          rel={isExt ? 'noopener noreferrer' : undefined}
+        >
+          {pillText}
+        </a>
+      </div>
+    </article>
+  );
+}
+
 export default async function LabPage() {
   const { tools } = await getLibrary();
   const visible = tools.filter(t => t.img !== '' && !HIDDEN.has(toolSlug(t.t)));
@@ -44,38 +83,34 @@ export default async function LabPage() {
         </p>
       </div>
       <div className="lb-grid">
+        {/* Story Map — hardcoded, always first */}
+        <LabCard
+          imgSrc="/tools/posters/story-map.svg"
+          imgAlt="Story Map"
+          stage="LIVE"
+          title="Story Map"
+          line="Test a big decision before you have to live with it."
+          href="https://story-graph-three.vercel.app/"
+          pillText="Try it →"
+        />
+
         {visible.map(t => {
           const slug = toolSlug(t.t);
-          const line = labLines[slug] ?? '';
+          const imgSrc = POSTER_SLUGS.has(slug)
+            ? `/tools/posters/${slug}.svg`
+            : (t.img || null);
           const href = LINK[slug] ?? (t.url || '#');
-          const isExt = href.startsWith('http');
           return (
-            <article key={slug} className="lb-card">
-              <div className="lb-card-art">
-                <img
-                  src={t.img}
-                  alt={t.t}
-                  width={600}
-                  height={600}
-                  className="lb-card-img"
-                />
-              </div>
-              <div className="lb-card-body">
-                <span className={`lb-card-stage lb-card-stage--${t.st === 'Launched' ? 'live' : 'cooking'}`}>
-                  {t.st === 'Launched' ? 'LIVE' : 'STILL COOKING'}
-                </span>
-                <h2 className="lb-card-title">{t.t}</h2>
-                {line && <p className="lb-card-line">{line}</p>}
-                <a
-                  href={href}
-                  className="lb-card-pill"
-                  target={isExt ? '_blank' : undefined}
-                  rel={isExt ? 'noopener noreferrer' : undefined}
-                >
-                  {pillLabel(t.ty)}
-                </a>
-              </div>
-            </article>
+            <LabCard
+              key={slug}
+              imgSrc={imgSrc}
+              imgAlt={t.t}
+              stage={t.st === 'Launched' ? 'LIVE' : 'STILL COOKING'}
+              title={t.t}
+              line={labLines[slug] ?? ''}
+              href={href}
+              pillText={pillLabel(t.ty)}
+            />
           );
         })}
       </div>

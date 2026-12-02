@@ -982,14 +982,14 @@ body:has([data-nook]){background:#0d1829}
 .lb-sub{font:19px/1.55 'Libre Franklin',system-ui,sans-serif;color:var(--muted);margin:0}
 .lb-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
 .lb-card{border:1px solid var(--border);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
-.lb-card-art{aspect-ratio:1/1;overflow:hidden;background:var(--border)}
-.lb-card-img{width:100%;height:100%;object-fit:cover;display:block}
+.lb-card-art{height:clamp(170px,16vw,230px);background:var(--heat-0);padding:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
+.lb-card-img{max-width:100%;max-height:100%;object-fit:contain;width:auto;height:auto;border-radius:4px;display:block}
 .lb-card-body{padding:20px;display:flex;flex-direction:column;gap:10px;flex:1}
 .lb-card-stage{font:700 11px/1 'Libre Franklin',system-ui,sans-serif;letter-spacing:.1em}
 .lb-card-stage--live{color:var(--accent)}
 .lb-card-stage--cooking{color:var(--muted)}
 .lb-card-title{font:700 18px/1.2 'Libre Franklin',system-ui,sans-serif;margin:0;color:var(--text)}
-.lb-card-line{font:15px/1.5 'Libre Franklin',system-ui,sans-serif;color:var(--muted);margin:0;flex:1}
+.lb-card-line{font:15px/1.5 'Libre Franklin',system-ui,sans-serif;color:var(--muted);margin:0}
 .lb-card-pill{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:999px;border:1px solid var(--border);font:500 14px 'Libre Franklin',system-ui,sans-serif;color:var(--text);text-decoration:none;white-space:nowrap;align-self:flex-start;margin-top:auto;box-sizing:border-box}
 .lb-card-pill:hover{border-color:var(--accent);color:var(--accent)}
 .lb-card-pill:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
