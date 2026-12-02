@@ -1,13 +1,71 @@
+import { getLibrary } from '../../lib/notion';
+import labLines from '../../data/lab-lines.json';
+
+export const revalidate = 3600;
+
 export const metadata = {
-  title: 'Lab · Mohammad Khan',
-  description: 'Experiments in story, code and thinking.',
+  title: 'The Lab · Mohammad Khan',
+  description: 'Tools you can use, workshops you can join, and a few things still cooking.',
 };
 
-export default function LabPage() {
+const toolSlug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+
+const pillLabel = ty => {
+  if (ty === 'Digital Tool') return 'Try it →';
+  if (ty === 'Series')       return 'See the series →';
+  if (ty === 'Workshop')     return 'See the workshop →';
+  if (ty === 'Card Deck')    return 'Peek inside →';
+  return 'Take a look →';
+};
+
+export default async function LabPage() {
+  const { tools } = await getLibrary();
+  const visible = tools.filter(t => t.img !== '');
+
   return (
-    <main className="lab-placeholder">
-      <h1>The Lab</h1>
-      <p>Experiments in story, code and thinking. Coming soon.</p>
+    <main className="lb-page">
+      <div className="lb-header">
+        <h1 className="lb-h1">The Lab</h1>
+        <p className="lb-sub">
+          <strong>See what I&rsquo;m experimenting on.</strong>{' '}
+          Tools you can use, workshops you can join, and a few things still cooking.
+        </p>
+      </div>
+      <div className="lb-grid">
+        {visible.map(t => {
+          const slug = toolSlug(t.t);
+          const line = labLines[slug] ?? '';
+          const isExt = t.url && t.url.startsWith('http');
+          return (
+            <article key={slug} className="lb-card">
+              <div className="lb-card-art">
+                <img
+                  src={t.img}
+                  alt={t.t}
+                  width={600}
+                  height={600}
+                  className="lb-card-img"
+                />
+              </div>
+              <div className="lb-card-body">
+                <span className={`lb-card-stage lb-card-stage--${t.st === 'Launched' ? 'live' : 'cooking'}`}>
+                  {t.st === 'Launched' ? 'LIVE' : 'STILL COOKING'}
+                </span>
+                <h2 className="lb-card-title">{t.t}</h2>
+                {line && <p className="lb-card-line">{line}</p>}
+                <a
+                  href={t.url || '#'}
+                  className="lb-card-pill"
+                  target={isExt ? '_blank' : undefined}
+                  rel={isExt ? 'noopener noreferrer' : undefined}
+                >
+                  {pillLabel(t.ty)}
+                </a>
+              </div>
+            </article>
+          );
+        })}
+      </div>
     </main>
   );
 }
