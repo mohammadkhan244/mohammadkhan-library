@@ -18,9 +18,21 @@ const pillLabel = ty => {
   return 'Take a look →';
 };
 
+const LINK = {
+  'keep-your-2027-goal-or-drop-it-decide-in-one-hour-jan-9': 'https://luma.com/zoscifq6',
+  'imagining-life-with-ai-pilot-webinar-run-of-show':        'https://luma.com/f6rrsnk0',
+  'making-sense-of-the-future-season-1': 'https://www.thesensemakersclub.com/discussion-groups',
+  'making-sense-of-the-future-season-2': 'https://www.thesensemakersclub.com/discussion-groups',
+};
+
+const HIDDEN = new Set([
+  'fictioneering-strategy-deck',
+  'test-your-2027-goal-before-it-costs-you-a-year-jan-9th',
+]);
+
 export default async function LabPage() {
   const { tools } = await getLibrary();
-  const visible = tools.filter(t => t.img !== '');
+  const visible = tools.filter(t => t.img !== '' && !HIDDEN.has(toolSlug(t.t)));
 
   return (
     <main className="lb-page">
@@ -35,7 +47,8 @@ export default async function LabPage() {
         {visible.map(t => {
           const slug = toolSlug(t.t);
           const line = labLines[slug] ?? '';
-          const isExt = t.url && t.url.startsWith('http');
+          const href = LINK[slug] ?? (t.url || '#');
+          const isExt = href.startsWith('http');
           return (
             <article key={slug} className="lb-card">
               <div className="lb-card-art">
@@ -54,7 +67,7 @@ export default async function LabPage() {
                 <h2 className="lb-card-title">{t.t}</h2>
                 {line && <p className="lb-card-line">{line}</p>}
                 <a
-                  href={t.url || '#'}
+                  href={href}
                   className="lb-card-pill"
                   target={isExt ? '_blank' : undefined}
                   rel={isExt ? 'noopener noreferrer' : undefined}
