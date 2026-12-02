@@ -1,5 +1,8 @@
 import { getLibrary } from '../../lib/notion';
 import labLines from '../../data/lab-lines.json';
+import allProjects from '../../lib/projects.json';
+import LabProductGrid from './LabProductGrid';
+import LabProjectGrid from './LabProjectGrid';
 
 export const revalidate = 3600;
 
@@ -19,59 +22,52 @@ const pillLabel = ty => {
 };
 
 const LINK = {
-  'keep-your-2027-goal-or-drop-it-decide-in-one-hour-jan-9': 'https://luma.com/zoscifq6',
-  'imagining-life-with-ai-pilot-webinar-run-of-show':        'https://luma.com/f6rrsnk0',
+  'keep-your-2027-goal-or-drop-it-decide-in-one-hour-jan-9':  'https://luma.com/zoscifq6',
+  'test-your-2027-goal-before-it-costs-you-a-year-jan-9th':   'https://luma.com/zoscifq6',
+  'imagining-life-with-ai-pilot-webinar-run-of-show':          'https://luma.com/f6rrsnk0',
   'making-sense-of-the-future-season-1': 'https://www.thesensemakersclub.com/discussion-groups',
   'making-sense-of-the-future-season-2': 'https://www.thesensemakersclub.com/discussion-groups',
 };
 
 const HIDDEN = new Set([
   'fictioneering-strategy-deck',
-  'test-your-2027-goal-before-it-costs-you-a-year-jan-9th',
 ]);
 
-// Slugs that have a hand-drawn poster in /tools/posters/
-const POSTER_SLUGS = new Set([
-  'orbit',
-  'the-reasoning-machine',
-  'write-your-future-early-warning-system',
-  'making-sense-of-the-future-season-1',
-  'making-sense-of-the-future-season-2',
-  'five-stories-strong-season-1',
-  'imagining-life-with-ai-pilot-webinar-run-of-show',
+// Map slug → poster filename (without .svg). Two slugs can point to the same poster.
+const POSTER = new Map([
+  ['orbit',                                            'orbit'],
+  ['the-reasoning-machine',                            'the-reasoning-machine'],
+  ['write-your-future-early-warning-system',           'write-your-future-early-warning-system'],
+  ['making-sense-of-the-future-season-1',              'making-sense-of-the-future-season-1'],
+  ['making-sense-of-the-future-season-2',              'making-sense-of-the-future-season-2'],
+  ['five-stories-strong-season-1',                     'five-stories-strong-season-1'],
+  ['imagining-life-with-ai-pilot-webinar',             'imagining-life-with-ai-pilot-webinar'],
+  ['imagining-life-with-ai-pilot-webinar-run-of-show', 'imagining-life-with-ai-pilot-webinar-run-of-show'],
+  ['keep-your-2027-goal-or-drop-it-decide-in-one-hour-jan-9', 'goal-two-days'],
+  ['test-your-2027-goal-before-it-costs-you-a-year-jan-9th',  'goal-two-days'],
 ]);
-
-function LabCard({ imgSrc, imgAlt, stage, title, line, href, pillText }) {
-  const isExt = href.startsWith('http');
-  return (
-    <article className="lb-card">
-      {imgSrc && (
-        <div className="lb-card-art">
-          <img src={imgSrc} alt={imgAlt} width={400} height={400} className="lb-card-img" />
-        </div>
-      )}
-      <div className="lb-card-body">
-        <span className={`lb-card-stage lb-card-stage--${stage === 'LIVE' ? 'live' : 'cooking'}`}>
-          {stage}
-        </span>
-        <h2 className="lb-card-title">{title}</h2>
-        {line && <p className="lb-card-line">{line}</p>}
-        <a
-          href={href}
-          className="lb-card-pill"
-          target={isExt ? '_blank' : undefined}
-          rel={isExt ? 'noopener noreferrer' : undefined}
-        >
-          {pillText}
-        </a>
-      </div>
-    </article>
-  );
-}
 
 export default async function LabPage() {
   const { tools } = await getLibrary();
-  const visible = tools.filter(t => t.img !== '' && !HIDDEN.has(toolSlug(t.t)));
+
+  // Show if Notion image exists OR a poster SVG is mapped — and not hidden
+  const visible = tools.filter(t =>
+    (t.img !== '' || POSTER.has(toolSlug(t.t))) && !HIDDEN.has(toolSlug(t.t))
+  );
+
+  // Pre-compute display values on the server so the client component stays lean
+  const enriched = visible.map(t => {
+    const sl = toolSlug(t.t);
+    return {
+      _slug:   sl,
+      _imgSrc: POSTER.has(sl) ? `/tools/posters/${POSTER.get(sl)}.svg` : (t.img || null),
+      _href:   LINK[sl] ?? (t.url || '#'),
+      _line:   labLines[sl] ?? '',
+      t:  t.t,
+      ty: t.ty,
+      st: t.st,
+    };
+  });
 
   return (
     <main className="lb-page">
@@ -82,38 +78,8 @@ export default async function LabPage() {
           Tools you can use, workshops you can join, and a few things still cooking.
         </p>
       </div>
-      <div className="lb-grid">
-        {/* Story Map — hardcoded, always first */}
-        <LabCard
-          imgSrc="/tools/posters/story-map.svg"
-          imgAlt="Story Map"
-          stage="LIVE"
-          title="Story Map"
-          line="Test a big decision before you have to live with it."
-          href="https://story-graph-three.vercel.app/"
-          pillText="Try it →"
-        />
-
-        {visible.map(t => {
-          const slug = toolSlug(t.t);
-          const imgSrc = POSTER_SLUGS.has(slug)
-            ? `/tools/posters/${slug}.svg`
-            : (t.img || null);
-          const href = LINK[slug] ?? (t.url || '#');
-          return (
-            <LabCard
-              key={slug}
-              imgSrc={imgSrc}
-              imgAlt={t.t}
-              stage={t.st === 'Launched' ? 'LIVE' : 'STILL COOKING'}
-              title={t.t}
-              line={labLines[slug] ?? ''}
-              href={href}
-              pillText={pillLabel(t.ty)}
-            />
-          );
-        })}
-      </div>
+      <LabProductGrid tools={enriched} />
+      <LabProjectGrid projects={allProjects} />
     </main>
   );
 }

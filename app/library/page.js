@@ -138,14 +138,14 @@ export default async function LibraryPage() {
       <main className="band">
         <div className="bar">
           <input id="q" type="search" placeholder="Search titles" aria-label="Search titles" />
-          <select id="f1" aria-label="Filter" />
-          <select id="f2" aria-label="Filter" />
           <div className="seg" role="group" aria-label="View">
             <button id="vg" aria-pressed="true">Gallery</button>
             <button id="vs" aria-pressed="false">Shelf</button>
             <button id="vt" aria-pressed="false">Table</button>
           </div>
         </div>
+        <div id="f1" className="fc-chips" role="group" aria-label="Filter" />
+        <div id="f2" className="fc-chips" role="group" aria-label="Filter" hidden />
         <div className="count" id="count" />
         <div id="out" />
       </main>

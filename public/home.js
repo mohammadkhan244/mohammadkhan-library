@@ -126,7 +126,8 @@
         '<div class="fd-wcard-body">' +
           '<span class="fd-wcard-type">' + label + '</span>' +
           '<a id="wcard-' + type + '-link" href="' + esc(item.url || '#')
-            + '" class="fd-wcard-title"' + extAttrs + '>' + esc(item.t) + '</a>' +
+            + '" class="fd-wcard-title"' + extAttrs + '>' + esc(item.t)
+            + (isExt ? '<span class="sr-only"> (opens in a new tab)</span>' : '') + '</a>' +
           whyHtml +
         '</div>' +
         '<div class="fd-wcard-foot">' +

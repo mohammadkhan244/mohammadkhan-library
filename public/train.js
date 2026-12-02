@@ -566,7 +566,7 @@ function renderStop() {
       <h2 class="stop-title">${esc(s.t)}</h2>
       ${s.aw ? `<p class="stop-desc">${esc(s.aw)}</p>` : ''}
       <div class="stop-actions">
-        ${s.url ? `<a class="btn-read" href="${esc(s.url)}" target="_blank" rel="noopener">Read the story</a>` : ''}
+        ${s.url ? `<a class="btn-read" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">Read the story<span class="sr-only"> (opens in a new tab)</span></a>` : ''}
         <button class="pickup-btn" data-id="${esc(s.id)}" ${inCarriage ? 'data-picked' : ''}>${inCarriage ? '✓ In your carriage' : 'Pick up · add to carriage'}</button>
       </div>
     </div>`;
@@ -683,7 +683,7 @@ function updateCarriagePanel() {
     bridgeHtml = `<div class="cp-bridge">
       <p class="cp-where">Where they meet</p>
       <p class="cp-q">${q}</p>
-      ${bridge ? `<p class="cp-src">Bridges: ${bridge.w ? 'Week ' + bridge.w + ' · ' : ''}<a href="${esc(bridge.url || '#')}" target="_blank" rel="noopener">${esc(bridge.t)}</a></p>` : ''}
+      ${bridge ? `<p class="cp-src">Bridges: ${bridge.w ? 'Week ' + bridge.w + ' · ' : ''}<a href="${esc(bridge.url || '#')}" target="_blank" rel="noopener noreferrer">${esc(bridge.t)}<span class="sr-only"> (opens in a new tab)</span></a></p>` : ''}
     </div>`;
   }
 
@@ -791,7 +791,7 @@ function renderCombineSheet(pairIdx) {
       <div class="combine-piece"><span class="cp-town">${esc(townById(tb)?.name || tb)}</span><strong>${esc(b.t)}</strong></div>
     </div>
     <p class="combine-q">${qHtml}</p>
-    ${bridges.length ? `<div class="bridge-label">Bridge pieces</div><div class="bridge-row">${bridges.map(s=>`<div class="bridge-card"><span class="bc-town">${esc(s.towns.map(t=>townById(t)?.name).join(', '))}</span><strong>${esc(s.t)}</strong>${s.url?`<a href="${esc(s.url)}" target="_blank" class="bc-link">Read</a>`:''}</div>`).join('')}</div>` : ''}
+    ${bridges.length ? `<div class="bridge-label">Bridge pieces</div><div class="bridge-row">${bridges.map(s=>`<div class="bridge-card"><span class="bc-town">${esc(s.towns.map(t=>townById(t)?.name).join(', '))}</span><strong>${esc(s.t)}</strong>${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" class="bc-link">Read<span class="sr-only"> (opens in a new tab)</span></a>`:''}</div>`).join('')}</div>` : ''}
     ${carriage.length > 2 ? `<button class="btn-ghost" id="next-combine" style="margin-top:16px">Next pair →</button>` : ''}
   `;
   sheet.hidden = false;
