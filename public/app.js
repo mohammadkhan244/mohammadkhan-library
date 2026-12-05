@@ -285,6 +285,41 @@ function renderBookSpines(r) {
   out.querySelectorAll('.spine[data-bid]').forEach(el => { el.onclick = () => openBookPanel(books.find(b => b.id === el.dataset.bid)); });
 }
 
+function postSpineEl(p, idx) {
+  const baseH = 150 + (idx % 3) * 8;
+  const { fs, h } = fitSpineText(p.t, baseH);
+  const bg = 'var(--spine-post)';
+  const fg = SPINE_TEXT_COLOR[bg] || 'var(--call-label-text)';
+  return `<button class="spine" data-pid="${p.id}" style="width:30px;height:${h}px;background:${bg}" title="${esc(p.t)}"><span class="spine-title" style="font-size:${fs}px;color:${fg}">${esc(p.t)}</span><span class="call-num-tag">${esc(p.dewey||'650')}<br>KHA<br>${esc(p.yr||'—')}</span></button>`;
+}
+
+function renderNewsletterShelfView(r) {
+  const out = $('out');
+  const byYear = {};
+  for (const p of r) { const yr = p.yr || 'Unknown'; (byYear[yr] ??= []).push(p); }
+  let idx = 0;
+  const shelves = Object.entries(byYear).sort((a, b) => b[0].localeCompare(a[0])).map(([yr, yp]) => {
+    const count = yp.length;
+    const stat = count + (count === 1 ? ' post' : ' posts');
+    const spines = yp.map(p => postSpineEl(p, idx++)).join('');
+    return `<div class="shelf-section"><div class="shelf-hd"><span class="shelf-name">${esc(yr)}</span><span class="shelf-stat">${esc(stat)}</span></div><div class="shelf-row">${spines}</div><div class="shelf-plank"></div></div>`;
+  }).join('');
+  out.innerHTML = shelves || '<p class="empty">No posts match the current filters.</p>';
+  out.querySelectorAll('.spine[data-pid]').forEach(el => { el.onclick = () => openPostPanel(posts.find(p => p.id === el.dataset.pid)); });
+}
+
+function openPostPanel(p) {
+  if (!p) return;
+  const panel = ensurePanel();
+  const cb = `${p.dewey || '650'} KHA ${p.yr || '—'}`;
+  panel.innerHTML = `<button class="spine-panel-close" aria-label="Close">×</button><span class="call-badge">${esc(cb)}</span><h2>${esc(p.t)}</h2><p class="meta">${fmtD(p.d)}</p><div class="spine-actions">${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">Read<span class="sr-only"> (opens in a new tab)</span></a>` : ''}<button class="copy-link-btn" data-u="${esc(location.href.split('#')[0])}#${p.id}">Copy link</button></div>`;
+  panel.removeAttribute('hidden');
+  document.querySelectorAll('.spine.pulled').forEach(el => el.classList.remove('pulled'));
+  const sp = document.querySelector(`.spine[data-pid="${p.id}"]`); if (sp) sp.classList.add('pulled');
+  panel.querySelector('.spine-panel-close').onclick = closeSpinePanel;
+  panel.querySelector('.copy-link-btn').onclick = async e => { try { await navigator.clipboard.writeText(e.currentTarget.dataset.u); toast('Link copied — send it to someone'); } catch(err) { toast(e.currentTarget.dataset.u); } };
+}
+
 function ensurePanel() {
   let p = $('spine-panel');
   if (!p) { p = document.createElement('div'); p.id = 'spine-panel'; p.className = 'spine-panel'; p.setAttribute('hidden', ''); document.body.appendChild(p); }
@@ -503,6 +538,7 @@ function render() {
 
   if (tab === 'bookshelf') { renderBookSpines(r); return; }
   if (tab === 'stories' && view === 'shelf') { renderShelfView(r); return; }
+  if (tab === 'writing' && view === 'shelf') { renderNewsletterShelfView(r); return; }
 
   if (view === 'table') {
     if (tab === 'writing') out.innerHTML = `<table class="stack"><thead><tr><th>Title</th><th>Published</th><th></th></tr></thead><tbody>${r.map(p => `<tr id="${p.id}"><td class="ttl">${link(p.url, esc(p.t))}</td><td class="wk">${fmtD(p.d)}</td><td>${shareBtn(p.id, p.url)}</td></tr>`).join('')}</tbody></table>`;
@@ -536,7 +572,7 @@ function go() {
     }
     setupFilters();
     closeFilterPanelSilent();
-    view = tab === 'stories' ? 'shelf' : view === 'shelf' ? 'gallery' : view;
+    view = tab === 'stories' ? 'shelf' : (view === 'shelf' && tab !== 'writing') ? 'gallery' : view;
     closeSpinePanel();
   }
   document.querySelectorAll('nav a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + tab));

@@ -4,7 +4,7 @@ import { join } from 'path';
 import { getLibrary } from '../../lib/notion';
 import { computeMetrics } from '../../lib/metrics';
 import { benchmarks } from '../../lib/benchmarks';
-import { classifyStory } from '../../lib/dewey';
+import { classifyStory, classifyPost } from '../../lib/dewey';
 
 export const revalidate = 3600;
 
@@ -36,7 +36,10 @@ export default async function LibraryPage() {
   // Add Dewey classification to each story for the Stacks shelf view
   const classifiedStories = data.stories.map(s => ({ ...s, ...classifyStory(s) }));
 
-  const clientData = { ...data, stories: classifiedStories, metrics, books, bm };
+  // Add Dewey classification to each post for the Newsletter shelf view
+  const classifiedPosts = data.posts.map(p => ({ ...p, dewey: classifyPost(p) }));
+
+  const clientData = { ...data, stories: classifiedStories, posts: classifiedPosts, metrics, books, bm };
   const json = JSON.stringify(clientData).replace(/</g, '\\u003c');
 
   const fmtNum = n => n.toLocaleString();
