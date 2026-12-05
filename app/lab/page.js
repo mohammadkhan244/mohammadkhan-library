@@ -31,7 +31,13 @@ const LINK = {
 
 const HIDDEN = new Set([
   'fictioneering-strategy-deck',
+  'keep-your-2027-goal-or-drop-it-decide-in-one-hour-jan-9',
 ]);
+
+// Display title overrides — take priority over whatever Notion returns.
+const TITLE_OVERRIDE = {
+  'test-your-2027-goal-before-it-costs-you-a-year-jan-9th': 'Test Your 2027 Goals in One Hour',
+};
 
 // Map slug → poster filename (without .svg). Two slugs can point to the same poster.
 const POSTER = new Map([
@@ -63,7 +69,7 @@ export default async function LabPage() {
       _imgSrc: POSTER.has(sl) ? `/tools/posters/${POSTER.get(sl)}.svg` : (t.img || null),
       _href:   LINK[sl] ?? (t.url || '#'),
       _line:   labLines[sl] ?? '',
-      t:  t.t,
+      t:  TITLE_OVERRIDE[sl] ?? t.t,
       ty: t.ty,
       st: t.st,
     };
