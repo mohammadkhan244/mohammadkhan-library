@@ -1,8 +1,10 @@
+import Script from 'next/script';
 import { getLibrary } from '../../lib/notion';
 import labLines from '../../data/lab-lines.json';
 import allProjects from '../../lib/projects.json';
 import LabProductGrid from './LabProductGrid';
 import LabProjectGrid from './LabProjectGrid';
+import SiteChrome from '../components/SiteChrome';
 
 export const revalidate = 3600;
 
@@ -76,16 +78,20 @@ export default async function LabPage() {
   });
 
   return (
-    <main className="lb-page">
-      <div className="lb-header">
-        <h1 className="lb-h1">The Lab</h1>
-        <p className="lb-sub">
-          <strong>See what I&rsquo;m experimenting on.</strong>{' '}
-          Tools you can use, workshops you can join, and a few things still cooking.
-        </p>
-      </div>
-      <LabProductGrid tools={enriched} />
-      <LabProjectGrid projects={allProjects} />
-    </main>
+    <>
+      <SiteChrome page="lab" />
+      <main className="lb-page">
+        <div className="lb-header">
+          <h1 className="lb-h1">The Lab</h1>
+          <p className="lb-sub">
+            <strong>See what I&rsquo;m experimenting on.</strong>{' '}
+            Tools you can use, workshops you can join, and a few things still cooking.
+          </p>
+        </div>
+        <LabProductGrid tools={enriched} />
+        <LabProjectGrid projects={allProjects} />
+      </main>
+      <Script src="/theme.js" strategy="afterInteractive" />
+    </>
   );
 }
