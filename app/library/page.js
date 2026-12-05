@@ -138,14 +138,30 @@ export default async function LibraryPage() {
       <main className="band">
         <div className="bar">
           <input id="q" type="search" placeholder="Search titles" aria-label="Search titles" />
+          <button id="filter-btn" className="filter-btn" aria-expanded="false" aria-controls="filter-panel">
+            Filters<span id="filter-cnt"></span>
+            <svg className="filter-chevron" aria-hidden="true" width="12" height="12" viewBox="0 0 12 12" fill="none">
+              <path d="M2 4l4 4 4-4" stroke="currentColor" strokeWidth="1.5" strokeLinecap="round" strokeLinejoin="round"/>
+            </svg>
+          </button>
           <div className="seg" role="group" aria-label="View">
             <button id="vg" aria-pressed="true">Gallery</button>
             <button id="vs" aria-pressed="false">Shelf</button>
             <button id="vt" aria-pressed="false">Table</button>
           </div>
         </div>
-        <div id="f1" className="fc-chips" role="group" aria-label="Filter" />
-        <div id="f2" className="fc-chips" role="group" aria-label="Filter" hidden />
+        <div id="active-chips" className="active-chips"></div>
+        <div id="filter-panel" className="filter-panel" hidden>
+          <div className="filter-panel-row" id="f1-row">
+            <span className="filter-row-lbl" id="f1-row-lbl"></span>
+            <div id="f1" className="fc-chips" role="group" aria-label="Filter"></div>
+          </div>
+          <div className="filter-panel-row" id="f2-row">
+            <span className="filter-row-lbl" id="f2-row-lbl"></span>
+            <div id="f2" className="fc-chips" role="group" aria-label="Filter"></div>
+          </div>
+          <button id="filter-clear" className="filter-clear-btn" hidden>Clear all</button>
+        </div>
         <div className="count" id="count" />
         <div id="out" />
       </main>
