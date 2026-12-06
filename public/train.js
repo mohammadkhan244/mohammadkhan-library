@@ -1216,14 +1216,14 @@ function buildJourneyBoard() {
 
 function buildJourneyRowEl(row, rowIdx, blankContent) {
   const btn = document.createElement('button');
-  btn.className = 'depart-row';
+  btn.className = 'depart-row depart-row--journey';
   btn.setAttribute('aria-label', esc('Board: ' + row.j.question));
-  const dest = blankContent ? makeFlapChars('', DEST_LEN) : makeFlapChars(truncDest(row.j.question), DEST_LEN);
+  const destText = blankContent ? '' : esc(row.j.name || row.j.question);
   const line = blankContent ? makeFlapChars('', LINE_LEN) : makeFlapChars('JOURNEY', LINE_LEN);
   const st   = rowIdx === 0 ? { cls: 'dr-status--boarding', text: 'BOARDING' } : { cls: '', text: 'ON TIME' };
   btn.innerHTML =
     '<span class="dr-time">' + esc(row.time) + '</span>'
-    + '<span class="dr-dest">' + dest + '</span>'
+    + '<span class="dr-dest dr-dest--journey">' + destText + '</span>'
     + '<span class="dr-line">' + line + '</span>'
     + '<span class="dr-status' + (st.cls ? ' ' + st.cls : '') + '">' + st.text + '</span>'
     + '<span class="dr-board">BOARD →</span>';
@@ -1277,7 +1277,7 @@ function doJourneyDeparture() {
     return;
   }
 
-  animateFlapEl(topRow.querySelector('.dr-dest'), '', DEST_LEN, false);
+  const jdTopDest = topRow.querySelector('.dr-dest'); if (jdTopDest) jdTopDest.textContent = '';
   animateFlapEl(topRow.querySelector('.dr-line'), '', LINE_LEN, false);
   setTimeout(() => {
     const newRow  = buildJourneyRowEl(nextRow, 5, true);
@@ -1297,7 +1297,7 @@ function doJourneyDeparture() {
         st.className  = 'dr-status' + (i === 0 ? ' dr-status--boarding' : '');
         st.textContent = i === 0 ? 'BOARDING' : 'ON TIME';
       });
-      animateFlapEl(newRow.querySelector('.dr-dest'), truncDest(nextJ.question), DEST_LEN, false);
+      const jdNewDest = newRow.querySelector('.dr-dest'); if (jdNewDest) jdNewDest.textContent = nextJ.name || nextJ.question;
       animateFlapEl(newRow.querySelector('.dr-line'), 'JOURNEY', LINE_LEN, false);
     }, 260);
   }, 650);

@@ -100,6 +100,7 @@ export default async function TrainPage() {
       .map(item => ({ type: item._type, title: item.t, url: item.url }));
     return {
       slug:           slugify(j.name),
+      name:           j.name,
       question:       j.question,
       before:         j.before,
       trapName:       j.trapName,

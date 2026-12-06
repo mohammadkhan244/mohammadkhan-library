@@ -214,6 +214,7 @@ footer{color:var(--muted);font:13px 'Libre Franklin',system-ui,sans-serif;border
 .depart-row:focus-visible{outline:2px solid var(--signal);outline-offset:-2px}
 .dr-time{white-space:nowrap}
 .dr-dest{overflow:hidden;white-space:nowrap}
+.dr-dest--journey{white-space:normal;overflow:visible;line-height:1.4}
 .dr-line{white-space:nowrap;overflow:hidden}
 .dr-status{text-align:right;white-space:nowrap;font:500 11px 'Libre Franklin',system-ui,sans-serif;letter-spacing:.08em;color:rgba(253,197,126,.55)}
 .dr-status--boarding{color:#f48067;animation:board-blink 2s step-end infinite}
@@ -434,6 +435,9 @@ footer{color:var(--muted);font:13px 'Libre Franklin',system-ui,sans-serif;border
   .nd-card:last-child,.nd-card:nth-child(2){border-right:0}
   /* board mobile: hide TIME, 5 rows, BOARD → always visible */
   .depart-col-hd,.depart-row{grid-template-columns:minmax(0,1fr) 13ch 10ch 9ch}
+  /* journey rows: hide LINE column so destination has room to wrap */
+  .depart-row--journey{grid-template-columns:minmax(0,1fr) 10ch 9ch}
+  .depart-row--journey .dr-line{display:none}
   .dc-time,.dr-time{display:none}
   .depart-row:last-child{display:none!important}
   .dr-board{opacity:1}
