@@ -10,6 +10,10 @@
     "key": "Notice what the power doesn't give you. In The First Artist, a musician builds a machine that makes people feel grief or joy. It gives him power over others without giving him their experience.",
     "after": "You ask what you feel about what you made, not only what others feel.",
     "questionForYou": "Have you ever made something that moved someone in a way you didn't expect?",
+    "problemText": "You can make other people feel something without feeling it yourself. Being good at it can hide that.",
+    "problemQuestion": "If you can move everyone but yourself, what are you missing?",
+    "fixText": "Notice what your skill doesn't hand you. Moving other people doesn't mean you feel it too.",
+    "fixQuestion": "So what would you ask yourself after you finish something?",
     "piecesIds": [
       "3d270796-5927-8032-b17e-dff497c2c2c8"
     ],
@@ -29,6 +33,10 @@
     "key": "Ask who depends on the harm. In World Builders, people come to depend on a world that harms them. In the screenplay Cost Analysis, a woman helps a group that takes years from people's lives so others can live longer.",
     "after": "You say out loud what it costs, and decide whether to stop.",
     "questionForYou": "What does your team keep doing because stopping would cost too much?",
+    "problemText": "Everyone can see what going on costs. Stopping looks even more expensive, so nothing changes.",
+    "problemQuestion": "Who is counting the cost of stopping, and who is counting the cost of going on?",
+    "fixText": "Ask who depends on the thing that hurts. Then count what it costs to stop and what it costs to keep going.",
+    "fixQuestion": "What would you do if both numbers were on the table?",
     "piecesIds": [
       "0b8ebbbf-5b2c-460d-b8ed-bbdeac6d8042",
       "2e570796-5927-8081-920a-f58fa5ec7c9d"
@@ -49,6 +57,10 @@
     "key": "Write a story of your life five years on. Looking at how Shell used stories to think about the future, I saw that decisions depend on the future we picture. The Story Map is the 10-minute version of this exercise.",
     "after": "You write for ten minutes about your life five years from now, and see which choice you lean toward.",
     "questionForYou": "What decision are you circling that a spreadsheet can't settle?",
+    "problemText": "When a decision is big, you keep searching for the one clear answer. The search can last for months.",
+    "problemQuestion": "What if you picked a direction by picturing the life, not by listing facts?",
+    "fixText": "Write a short story of your life five years from now. Notice which choice you lean toward as you write.",
+    "fixQuestion": "Which version of your life would you want to keep writing?",
     "piecesIds": [
       "3d370796-5927-8083-8509-d73f52dee4a3"
     ],
@@ -69,6 +81,10 @@
     "key": "Remember a character who paid for acting. I wrote a man who couldn't bear to wait while his friend was dying. Years later I remembered him at the hospital with my uncle, and I stayed.",
     "after": "You sit with them and let that be enough.",
     "questionForYou": "When has being there mattered more than finding something to do?",
+    "problemText": "When someone you love is sick, sitting with them feels like it isn't enough. You want to be doing something.",
+    "problemQuestion": "What if being there is the thing they need?",
+    "fixText": "Remember a time someone rushed to act and made it worse. Then stay and sit.",
+    "fixQuestion": "Who could you simply sit with this week?",
     "piecesIds": [
       "67f316e6-6195-4ca1-aedb-0a7c392d264a"
     ],
@@ -88,6 +104,10 @@
     "key": "Imagine everyone reaching the goal. In World Builders, a creator's world takes a harmful turn. I asked what the world would look like if every client I helped became the only choice in their market.",
     "after": "Before you chase a goal, you picture what happens if everyone else reaches it too.",
     "questionForYou": "If your work succeeded everywhere, what kind of world would it make?",
+    "problemText": "Being the best at something sounds like success. Picture everyone doing it and the picture changes.",
+    "problemQuestion": "What happens if everyone else gets what you're chasing?",
+    "fixText": "Before you chase a goal, imagine everyone reaching it too. Look at that world.",
+    "fixQuestion": "Would you still want it?",
     "piecesIds": [
       "2e570796-5927-8081-920a-f58fa5ec7c9d"
     ],
@@ -106,6 +126,10 @@
     "key": "Ask who gets to say stop. In Unstoppable, a man uses his power to punish criminals. In the screenplay Alethia, an engineer builds an AI to make courts fairer.",
     "after": "You pick one person who is allowed to tell you to stop.",
     "questionForYou": "Who can tell you when a good goal is leading you somewhere bad?",
+    "problemText": "When someone is sure they're doing good, nobody dares to stop them. The good cause becomes permission to keep going.",
+    "problemQuestion": "Who is allowed to tell them they've gone too far?",
+    "fixText": "Decide before you begin who gets to say stop, and give that person the power to say it.",
+    "fixQuestion": "Who would that be for you?",
     "piecesIds": [
       "5357d257-01a2-4449-8191-b024ae005d4b",
       "45f76138-2c62-44ed-840b-b4bc0479a5cf"
@@ -123,6 +147,10 @@
     "key": "Ask what changes while you're sure you can go back. In a story, an astronaut travels to Mars through a machine and finds he can't return as planned. In an essay, I write about a job I thought I could leave anytime.",
     "after": "Before you commit to something, you check how hard it is to leave.",
     "questionForYou": "What choice feels easy to undo now, but might get harder later?",
+    "problemText": "You say yes to something short, sure you can leave later. Each month it gets harder to walk out.",
+    "problemQuestion": "When did the door start to close?",
+    "fixText": "Check how hard it is to leave before you commit. Check again after six months.",
+    "fixQuestion": "What are you sure you can undo right now?",
     "piecesIds": [
       "4c74e978-94fc-4bf6-9f33-f00834cc34db"
     ],
@@ -141,6 +169,10 @@
     "key": "Follow the route from the product to the person, step by step. Our team made artificial arms with a 3D printer, and people still needed a way to get them through insurance.",
     "after": "You write down every step someone takes to get your work, and fix the hardest one.",
     "questionForYou": "Who are you building for, and what stands between them and using it?",
+    "problemText": "You finish something good and nobody uses it. A better version wasn't what was missing.",
+    "problemQuestion": "If it's good and nobody uses it, what's in the way?",
+    "fixText": "Follow the path from your work to one person, step by step. Find the step where they get stuck.",
+    "fixQuestion": "Where would your person get stuck?",
     "piecesIds": [],
     "newsletterIds": [
       "41670796-5927-8118-9772-de77e5e46938"
@@ -157,6 +189,10 @@
     "key": "Write the day from someone nearby. In the screenplay As Everyone Else, a man lives the same day through other people's eyes. In an essay, I ask readers to see a product through a bystander's eyes.",
     "after": "You name one other person your work touches and ask how it looks to them.",
     "questionForYou": "Who lives with the effects of your work without getting a say?",
+    "problemText": "You picture one person using what you make. The people standing near them are affected too.",
+    "problemQuestion": "Who else lives with this and never asked for it?",
+    "fixText": "Imagine the day through the eyes of someone nearby. Ask how your work looks from their seat.",
+    "fixQuestion": "Who would you pick?",
     "piecesIds": [
       "43775065-9ed3-44b4-82c8-b6d87b97c27d"
     ],
@@ -175,6 +211,10 @@
     "key": "Finish a short piece, then start another. My weekly writing habit became Five Stories Strong, a five-week course for writing five stories.",
     "after": "You pick a smaller version of it and finish that this month.",
     "questionForYou": "What have you been trying to make that you could finish in a smaller form?",
+    "problemText": "You think a big project has to be made in one piece. Years go by and it's still unfinished.",
+    "problemQuestion": "What if you finished something small and started again?",
+    "fixText": "Finish a short piece, then begin another. Each finished one teaches you something the big one hides.",
+    "fixQuestion": "What's a smaller version of yours?",
     "piecesIds": [
       "27170796-5927-8045-8a02-e14e9881e985"
     ],
@@ -193,6 +233,10 @@
     "key": "Set a weekly deadline and look at the structure once there are words. I got stuck following a set of steps for writing a story. Writing a new story for friends every week got me to finish.",
     "after": "You start this week with a rough first version, before you plan.",
     "questionForYou": "What rules are you trying to follow before you've made a first draft?",
+    "problemText": "You want to start, so you read how-to advice. Reading advice feels like progress, and nothing gets made.",
+    "problemQuestion": "What if you made something rough first?",
+    "fixText": "Set a deadline and make a rough version. Look at the structure once there's something to look at.",
+    "fixQuestion": "What could you make rough this week?",
     "piecesIds": [
       "27170796-5927-8045-8a02-e14e9881e985"
     ],
@@ -211,6 +255,10 @@
     "key": "Go back to something you made years ago. In the screenplay As Everyone Else, a man lives a day through other people's eyes. Four years after writing it, I saw his search was mine.",
     "after": "You stop waiting to be invited and show up.",
     "questionForYou": "Has something you've made ever helped you understand yourself?",
+    "problemText": "You feel like an outsider, so you wait to be invited in. The invitation doesn't come.",
+    "problemQuestion": "What if you've been waiting for something you could give yourself?",
+    "fixText": "Go back to something you made years ago. Look for what it says about you.",
+    "fixQuestion": "What have you made that you haven't reread?",
     "piecesIds": [
       "43775065-9ed3-44b4-82c8-b6d87b97c27d"
     ],
@@ -229,6 +277,10 @@
     "key": "Imagine one evening left and see who you pick. In Tomorrow, a teenager dances with his girlfriend before an asteroid hits. In an essay, I ask readers to write a day in an uncertain future.",
     "after": "You choose one person and one evening this month, and keep it.",
     "questionForYou": "If you had one evening left, who would you spend it with?",
+    "problemText": "You put off time with the people you love until life calms down. It rarely does.",
+    "problemQuestion": "If tonight were the last evening, who would you call?",
+    "fixText": "Imagine one evening left and see who you pick. Then give them that evening now.",
+    "fixQuestion": "Why wait for the last one?",
     "piecesIds": [
       "33b70796-5927-800c-a7c6-d1439a94c7d5"
     ],
@@ -247,6 +299,10 @@
     "key": "Look from the creation's seat. I wrote a story about an AI that surprises its maker, and an essay asking whether an AI might see its creators as gods. I don't have a final answer.",
     "after": "You pick one thing you rely on and find out where it came from.",
     "questionForYou": "How much can we know about whoever or whatever made our world?",
+    "problemText": "You use something every day and never ask where it came from. Using it feels like knowing it.",
+    "problemQuestion": "How much do you really know about whoever made it?",
+    "fixText": "Switch seats. Imagine you are the thing, looking back at whoever made you.",
+    "fixQuestion": "What would it say about you?",
     "piecesIds": [
       "29c70796-5927-8083-8bbb-dff8eeca48d5"
     ],
@@ -265,6 +321,10 @@
     "key": "Read what the signal says before explaining it away. Debugging, I found a badly formatted file. In The Organism, scientists mistake signs of an object near the sun for bad readings.",
     "after": "When something goes wrong, you read what it's telling you before you try a fix.",
     "questionForYou": "What have you dismissed as a mistake that deserves another look?",
+    "problemText": "Something goes wrong and you grab the first explanation. The first one is often wrong and hides the real clue.",
+    "problemQuestion": "What if the thing you're ignoring is the clue?",
+    "fixText": "Read what the problem is telling you before you try a fix.",
+    "fixQuestion": "What did the last error you skipped actually say?",
     "piecesIds": [
       "2b370796-5927-8069-8faa-f830337eac75"
     ],
@@ -283,6 +343,10 @@
     "key": "Give the unseen person a voice. In The Modern Hunter, a drone operator sees marks on a screen. Writing his conversation with a friend let me look at the people behind the marks. In an essay, I ask who a product affects besides the person using it.",
     "after": "You think about who lives with your decision before you make it.",
     "questionForYou": "Who lives with the effects of a decision you make from a distance?",
+    "problemText": "When you decide from far away, you never meet the people who live with the result. They turn into numbers.",
+    "problemQuestion": "How would you decide if you had to meet them?",
+    "fixText": "Write a conversation as one of the people affected. Give them a voice before you decide.",
+    "fixQuestion": "Who is far away from your decisions?",
     "piecesIds": [
       "6a41f00c-78f0-4e6b-a838-32cf0c86c023"
     ],
@@ -294,13 +358,17 @@
     "name": "When a sales pitch hides the truth",
     "order": 18,
     "question": "When does telling a better story become telling a lie?",
-    "before": "Someone gives you a great pitch and you can't tell whether it's true.",
+    "before": "Someone gives you a great pitch but you can't tell whether it's true.",
     "trapName": "The Smooth Pitch",
     "trap": "On a sales call, I caught myself caring more about how a product sounded than whether it was good. In The Lie, a story that persuades hides what people need to know.",
     "keyName": "Ask What's Cut",
     "key": "Ask what the story leaves out. In The Lie, a detective keeps a false story alive. On a sales call, I caught myself caring more about how a product sounded than whether it was good.",
     "after": "When something sounds great, you ask what they left out.",
     "questionForYou": "Where have you seen a good story make a bad idea harder to question?",
+    "problemText": "An easy sounding idea can hide what you needed to know.",
+    "problemQuestion": "What did they leave out?",
+    "fixText": "When something sounds great, ask what the story leaves out.",
+    "fixQuestion": "What do you ask when a pitch sounds perfect?",
     "piecesIds": [
       "28d70796-5927-803e-bed8-e8c29d49e974"
     ],
@@ -319,6 +387,10 @@
     "key": "Start with paying attention. You don't need pain to make great art, though great art can come from pain. When I treated my hobbies as material for posts, I went into nature for the photo instead of for the walk.",
     "after": "You write about one ordinary thing you noticed today.",
     "questionForYou": "What have you enjoyed lately without needing to make anything from it?",
+    "problemText": "You think great art needs a hard life, and yours feels too ordinary. So you wait for something to go wrong.",
+    "problemQuestion": "Do you have to endure tragedy to have something worth saying?",
+    "fixText": "Start with paying attention. Notice what's in front of you on an ordinary day.",
+    "fixQuestion": "What did you notice today?",
     "piecesIds": [
       "37870796-5927-8069-a743-c4d7f4bde72b"
     ],
@@ -337,6 +409,10 @@
     "key": "Ask who decides. In Dessert, diners eat awful meals to erase their sins. In an essay, officials count flowers and dates to decide whether a couple is in love.",
     "after": "You work out what forgiveness means between you and the other person, instead of following a rule.",
     "questionForYou": "What part of life would you hate to see reduced to a score?",
+    "problemText": "We have rules to help in private matters. It makes difficult questions easy to solve. But happens when we stop questioning the rule? What do we miss?",
+    "problemQuestion": "What happens when a rule decides what's fair?",
+    "fixText": "Ask who made the rule. Then ask what the two people involved would decide.",
+    "fixQuestion": "What would you never put a price on?",
     "piecesIds": [
       "3c870796-5927-80b6-b67d-d01404e472bf"
     ],
@@ -355,6 +431,10 @@
     "key": "Use the guide to start, then decide what you want to say. In The Exchange, a writer gains an audience by posting ideas he doesn't care about. Following other people's writing guides made my own work feel less like mine.",
     "after": "You write what you want to say first, then think about who reads it.",
     "questionForYou": "What have you kept doing because it gets a good response, even though you no longer enjoy it?",
+    "problemText": "You wrote something that got more likes, but you didn’t care about it so you make more of those because its what the audience wants. But what about what you enjoy making?",
+    "problemQuestion": "Whose work are you making now?",
+    "fixText": "Use other people's advice to get started. Then decide what you want to say.",
+    "fixQuestion": "What would you write if nobody read it?",
     "piecesIds": [
       "37b70796-5927-8079-b7d8-fa0b95c55daa"
     ],
@@ -374,6 +454,10 @@
     "key": "Look at what keeps growing. After I lost my engineering job I noticed weeds pushing through cracks. In The Sentinel Bloom, fireweed returns to a burned valley before anything else. I still knew how to build, and I began helping technical people explain their work.",
     "after": "You list what you can still do, and start building from that.",
     "questionForYou": "What stayed with you after a role or plan ended?",
+    "problemText": "You lose your job and feel like you lost everything you were good at. Your identity was attached to the job.",
+    "problemQuestion": "What's still there after the job is gone?",
+    "fixText": "Look at what keeps growing. List what you can still do.",
+    "fixQuestion": "What would you build first?",
     "piecesIds": [
       "2e570796-5927-80a1-897e-df81bc5557cc"
     ],
@@ -385,13 +469,17 @@
     "name": "The winning streak nobody understands",
     "order": 23,
     "question": "Can a winning streak tell us why we won?",
-    "before": "Everyone is talking about someone's big success and you want to copy what they did.",
+    "before": "Everyone is talking about someone's big success and you want to copy what they did. But isn’t that survivorship bias?",
     "trapName": "The Streak Story",
     "trap": "In The Curse, reporters explain a team's wins after the fact, and every explanation sounds right. A result can make an explanation convincing when nobody knows the cause.",
     "keyName": "Steps Without Why",
     "key": "Ask what we actually understand before copying what worked. In The Curse, a manager snaps wooden sticks while reporters explain his team's wins. A statue in Piranesi made me ask whether copying someone's steps means understanding them.",
     "after": "Before you copy someone's success, you ask how much anyone really knows about why it worked.",
     "questionForYou": "What success story have you heard that left you wondering what really made it work?",
+    "problemText": "After a team wins, people explain the win like it was inevitable. But aren’t we just seeing who survived?  What about those who did the same but didn’t make it?",
+    "problemQuestion": "If every explanation is survivorship bias, how do you find the real one?",
+    "fixText": "Copying a winner's steps only works if you know why those steps worked.",
+    "fixQuestion": "So what would you ask before copying someone's success?",
     "piecesIds": [
       "3b070796-5927-8096-83a2-c6f2f907d992"
     ],
@@ -400,7 +488,7 @@
     ]
   },
   {
-    "name": "What a heat battery taught me about choosing a tool",
+    "name": "What a thermal battery taught me about choosing a tool",
     "order": 24,
     "question": "How do we know when a new tool solves the right problem?",
     "before": "A new gadget promises to save you time and you're ready to buy it.",
@@ -410,6 +498,10 @@
     "key": "Start with what the person is trying to get done, then ask which tool fits. A Finnish heat battery solves a clear job with crushed fireplace waste. An AI music tool solves nothing for someone who loves playing music.",
     "after": "Before you buy something new, you write down the one job you need done.",
     "questionForYou": "What task do you do yourself because the doing is part of what you enjoy?",
+    "problemText": "A new tool does the task faster, but it may not do what you wanted from the task.",
+    "problemQuestion": "What did you actually want the tool to accomplish?",
+    "fixText": "Start with the job you need done. Then ask which tool fits.",
+    "fixQuestion": "What is the one job?",
     "piecesIds": [],
     "newsletterIds": [
       "4a0b3c97-8c1c-4b1f-9540-5e2df5dd5dd3",
@@ -427,6 +519,10 @@
     "key": "Ask what an experiment teaches before asking what it pays. Researchers put a shrimp on a treadmill to study how disease affects it. A rejected idea at work made me ask whether a trip to the moon would get funded today.",
     "after": "When an idea sounds silly, you ask what question it's testing before you ask what it pays.",
     "questionForYou": "What question would you test if you didn't have to promise a quick return?",
+    "problemText": "An idea gets ignored because nobody can show a quick payoff. Strange ideas rarely have one.",
+    "problemQuestion": "What would we never learn if only quick payoffs got funded?",
+    "fixText": "Ask what an experiment teaches before you ask what it pays.",
+    "fixQuestion": "What strange idea deserves a try?",
     "piecesIds": [],
     "newsletterIds": [
       "c6eff90e-de8f-4a07-bb40-0ed719a1eb8a",
@@ -444,6 +540,10 @@
     "key": "Write a scene from the life after the event. I spent two hours rehearsing my graduation, then wrote an astronaut who can't return from where he's headed.",
     "after": "You picture the days after a big event, not only the event.",
     "questionForYou": "What choice would you want to try out before making it?",
+    "problemText": "You plan every step of the big day and picture nothing after it. The week after arrives with no plan. ",
+    "problemQuestion": "What does the week after look like?",
+    "fixText": "Write a scene from the life after the event.",
+    "fixQuestion": "What's the first ordinary day after?",
     "piecesIds": [
       "4c74e978-94fc-4bf6-9f33-f00834cc34db"
     ],
@@ -462,6 +562,10 @@
     "key": "Let a beginner's question send you back. At the library I helped children with homework and had to explain ideas I took for granted. In a story, a knight mistakes an inventor from another time for a peasant.",
     "after": "You explain what you know in a way a beginner follows the first time.",
     "questionForYou": "What's a simple question someone asked that made you rethink your answer?",
+    "problemText": "You know your job so well that you've forgotten how it looks to the first timers. Explaining it gets harder as you get better.",
+    "problemQuestion": "What would a beginner ask?",
+    "fixText": "Let a beginner's question send you back. Explain it again from the start.",
+    "fixQuestion": "Who could you explain it to this week?",
     "piecesIds": [
       "34e70796-5927-8038-b83e-d4ef6e77f626"
     ],
@@ -480,6 +584,10 @@
     "key": "Pause and read what's in front of you. A robot welder's error pointed to a misspelled name. A night of scrolling ended when I wrote a story instead.",
     "after": "You catch yourself going in circles, stop, and ask what you actually need.",
     "questionForYou": "Where do you keep looking for an answer when you might need a different question?",
+    "problemText": "You keep asking for the next fix, and each answer feels like progress. An hour passes and nothing has changed.",
+    "problemQuestion": "What if you need a different question?",
+    "fixText": "Stop and read what's in front of you. Then ask what you actually need.",
+    "fixQuestion": "What did the screen say that you skipped?",
     "piecesIds": [],
     "newsletterIds": [
       "3f270796-5927-8116-8188-c6c0098b1ecc",
@@ -497,6 +605,10 @@
     "key": "Watch what people do with a tool when its makers aren't looking. On an online space built for AI programs, people ran the programs and sometimes pretended to be them. That became a story about a human hiding in a diner full of robots.",
     "after": "Next time something surprises you, you look at what people actually do with it before judging it.",
     "questionForYou": "When have you seen people use a tool in a way its makers didn't expect?",
+    "problemText": "You assume people use a tool the way the manual says, but they rarely do.",
+    "problemQuestion": "What do people really do with it?",
+    "fixText": "Watch what people do with a tool when its makers aren't looking.",
+    "fixQuestion": "Where have you seen someone use a tool in an unexpected way?",
     "piecesIds": [
       "2e570796-5927-8098-a197-e13d127cc9c6"
     ],
@@ -515,6 +627,10 @@
     "key": "Ask what the number leaves out. In a story, a brother's ledger has no column for what the writer cares about. In an essay, officials count dates and flowers and miss the love.",
     "after": "You stop judging what you love by what it earns, and make time for one of them this week.",
     "questionForYou": "What matters to you that a paycheck or score can't capture?",
+    "problemText": "Money is easy to count, so anything without a price or ROI is ignored.",
+    "problemQuestion": "What gets left out when you only count money?",
+    "fixText": "Ask what isn’t shown when you only look at the numbers.",
+    "fixQuestion": "What belongs in a column that has no number?",
     "piecesIds": [
       "37370796-5927-8066-b4e0-fe27296bbc72"
     ],

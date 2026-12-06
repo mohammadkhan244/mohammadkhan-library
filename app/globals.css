@@ -961,6 +961,18 @@ body:has([data-nook]){background:#0d1829}
 .fd-btn-ghost:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
 @media(max-width:768px){.fd-exp-actions .fd-btn-keep-going,.fd-exp-actions .fd-btn-ghost{width:100%;box-sizing:border-box;justify-content:center}}
 @media(max-width:480px){.fd-journey-stop{padding:16px}.fd-journey-closing-actions{flex-direction:column}.fd-journey-closing-actions .fd-btn-outlined{width:100%;box-sizing:border-box}}
+/* ── Journey question button (signal colour, full-width tap target) ── */
+.fd-journey-q-btn{display:block;width:100%;box-sizing:border-box;min-height:44px;padding:12px 20px;border:0;border-radius:8px;font:700 19px/1.4 'Libre Franklin',system-ui,sans-serif;background:#ae5224;color:#f5ecc2;cursor:pointer;white-space:normal;text-align:left;margin:0 0 20px}
+:root[data-theme=dark] .fd-journey-q-btn{background:#f48067;color:#1a1510}
+@media(prefers-color-scheme:dark){:root:not([data-theme]) .fd-journey-q-btn{background:#f48067;color:#1a1510}}
+.fd-journey-q-btn:hover{opacity:.88}
+.fd-journey-q-btn:focus-visible{outline:2px solid var(--signal);outline-offset:3px}
+.fd-journey-q-btn--used{display:block;width:100%;box-sizing:border-box;padding:4px 0;border:0;background:none;font:700 17px/1.5 'Libre Franklin',system-ui,sans-serif;color:var(--muted);cursor:default;text-align:left;margin:0 0 20px}
+/* ── Journey stop — plain sentence ── */
+.fd-journey-stop-plain{font:17px/1.6 'Libre Franklin',system-ui,sans-serif;color:var(--text);margin:0 0 16px}
+/* ── Journey stop — "Where I saw this" subsection ── */
+.fd-journey-stop-where{margin-top:4px}
+.fd-journey-stop-where-label{font:700 11px/1 'Libre Franklin',system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
 
 /* ── Footer ── */
 .fd-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px;padding-top:clamp(20px,3vw,32px);padding-bottom:clamp(20px,3vw,32px);border-top:1px solid var(--border)}

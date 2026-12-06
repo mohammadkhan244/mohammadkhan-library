@@ -1073,19 +1073,45 @@ function renderJourneyStop() {
       + '<p class="stop-desc">' + esc(j.before) + '</p>'
       + '</div>';
   } else if (jStep === 1) {
-    html = '<div class="stop-card">'
-      + '<div class="stop-card-hd"><span class="stop-town">Stop 1 of 3</span></div>'
-      + '<h2 class="stop-title">' + esc(j.trapName) + '</h2>'
-      + '<p class="stop-desc">' + esc(j.trap) + '</p>'
-      + jPiecesHtml(j.trapPieces)
-      + '</div>';
+    var hasQ1 = j.problemText || j.problemQuestion;
+    if (hasQ1) {
+      html = '<div class="stop-card">'
+        + '<h2 class="stop-title">' + esc(j.trapName) + '</h2>'
+        + (j.problemText    ? '<p class="fd-journey-stop-plain">' + esc(j.problemText)    + '</p>' : '')
+        + (j.problemQuestion ? '<button class="fd-journey-q-btn" id="j-stop-q">' + esc(j.problemQuestion) + '</button>' : '')
+        + '<div class="fd-journey-stop-where">'
+        + '<p class="fd-journey-stop-where-label">Where I saw this</p>'
+        + '<p class="stop-desc">' + esc(j.trap) + '</p>'
+        + jPiecesHtml(j.trapPieces)
+        + '</div>'
+        + '</div>';
+    } else {
+      html = '<div class="stop-card">'
+        + '<h2 class="stop-title">' + esc(j.trapName) + '</h2>'
+        + '<p class="stop-desc">' + esc(j.trap) + '</p>'
+        + jPiecesHtml(j.trapPieces)
+        + '</div>';
+    }
   } else if (jStep === 2) {
-    html = '<div class="stop-card">'
-      + '<div class="stop-card-hd"><span class="stop-town">Stop 2 of 3</span></div>'
-      + '<h2 class="stop-title">' + esc(j.keyName) + '</h2>'
-      + '<p class="stop-desc">' + esc(j.key) + '</p>'
-      + jPiecesHtml(j.keyPieces)
-      + '</div>';
+    var hasQ2 = j.fixText || j.fixQuestion;
+    if (hasQ2) {
+      html = '<div class="stop-card">'
+        + '<h2 class="stop-title">' + esc(j.keyName) + '</h2>'
+        + (j.fixText    ? '<p class="fd-journey-stop-plain">' + esc(j.fixText)    + '</p>' : '')
+        + (j.fixQuestion ? '<button class="fd-journey-q-btn" id="j-stop-q">' + esc(j.fixQuestion) + '</button>' : '')
+        + '<div class="fd-journey-stop-where">'
+        + '<p class="fd-journey-stop-where-label">Where I saw this</p>'
+        + '<p class="stop-desc">' + esc(j.key) + '</p>'
+        + jPiecesHtml(j.keyPieces)
+        + '</div>'
+        + '</div>';
+    } else {
+      html = '<div class="stop-card">'
+        + '<h2 class="stop-title">' + esc(j.keyName) + '</h2>'
+        + '<p class="stop-desc">' + esc(j.key) + '</p>'
+        + jPiecesHtml(j.keyPieces)
+        + '</div>';
+    }
   } else {
     const more = j.morePieces && j.morePieces.length
       ? '<div class="fd-journey-more"><p class="fd-journey-more-label">MORE ON THIS</p>' + jPiecesHtml(j.morePieces) + '</div>'
@@ -1106,6 +1132,16 @@ function renderJourneyStop() {
   el.querySelectorAll('.j-pickup').forEach(btn => {
     btn.onclick = () => toggleJCarriage({ title: btn.dataset.title, url: btn.dataset.url, type: btn.dataset.type });
   });
+  const jStopQBtn = el.querySelector('#j-stop-q');
+  if (jStopQBtn) {
+    jStopQBtn.onclick = () => {
+      jStep++;
+      renderJourneyAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+  }
+  /* Note: train re-renders the whole stop card on jStep change, so the
+     previous stop card is replaced — no residual signal-colour button. */
 }
 
 // ── Journey next departures ──
@@ -1118,7 +1154,8 @@ function renderJourneyNextDep() {
   if (!el) return;
   if (wrap) wrap.hidden = false;
 
-  if (jStep < 3) {
+  if (jStep === 0) {
+    if (wrap) wrap.hidden = false;
     el.innerHTML = '<button class="btn-primary" id="j-keep-going" style="white-space:normal;min-height:44px;padding:12px 24px;text-align:center">I don\'t know. I\'m curious to learn more</button>';
     const btn = $('j-keep-going');
     if (btn) btn.onclick = () => {
@@ -1126,6 +1163,22 @@ function renderJourneyNextDep() {
       renderJourneyAll();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
+  } else if (jStep === 1 || jStep === 2) {
+    const j = curJourney;
+    const hasInStopQ = jStep === 1 ? (j.problemText || j.problemQuestion) : (j.fixText || j.fixQuestion);
+    if (hasInStopQ) {
+      el.innerHTML = '';
+      if (wrap) wrap.hidden = true;
+    } else {
+      if (wrap) wrap.hidden = false;
+      el.innerHTML = '<button class="btn-primary" id="j-keep-going" style="white-space:normal;min-height:44px;padding:12px 24px;text-align:center">I don\'t know. I\'m curious to learn more</button>';
+      const btn = $('j-keep-going');
+      if (btn) btn.onclick = () => {
+        jStep++;
+        renderJourneyAll();
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+    }
   } else {
     const others = journeys.filter(j => j.slug !== curJourney.slug).slice(0, 3);
     el.innerHTML = others.map(j => {

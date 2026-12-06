@@ -77,18 +77,22 @@ const rows = pages
   .map(pg => {
     const P = pg.properties;
     return {
-      name:           text(P.Name),
-      order:          num(P.Order),
-      question:       text(P.Question),
-      before:         text(P.Before),
-      trapName:       text(P['Trap name']),
-      trap:           text(P.Trap),
-      keyName:        text(P['Key name']),
-      key:            text(P.Key),
-      after:          text(P.After),
-      questionForYou: text(P['Question for you']),
-      piecesIds:      (P.Pieces?.relation || []).map(r => r.id),
-      newsletterIds:  (P['Newsletter articles']?.relation || []).map(r => r.id),
+      name:            text(P.Name),
+      order:           num(P.Order),
+      question:        text(P.Question),
+      before:          text(P.Before),
+      trapName:        text(P['Trap name']),
+      trap:            text(P.Trap),
+      keyName:         text(P['Key name']),
+      key:             text(P.Key),
+      after:           text(P.After),
+      questionForYou:  text(P['Question for you']),
+      problemText:     text(P['Problem in plain words']),
+      problemQuestion: text(P['Problem question']),
+      fixText:         text(P['Fix in plain words']),
+      fixQuestion:     text(P['Fix question']),
+      piecesIds:       (P.Pieces?.relation || []).map(r => r.id),
+      newsletterIds:   (P['Newsletter articles']?.relation || []).map(r => r.id),
     };
   })
   .filter(j => j.name && j.question);

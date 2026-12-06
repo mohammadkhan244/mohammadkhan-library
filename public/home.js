@@ -389,18 +389,44 @@
 
   /* Stop HTML builders */
   function trapStopHtml(j) {
+    var hasQ = j.problemText || j.problemQuestion;
+    if (!hasQ) {
+      return '<div class="fd-journey-stop">'
+        + '<h3 id="journey-trap-name" class="fd-journey-stop-h" tabindex="-1">' + esc(j.trapName) + '</h3>'
+        + '<p class="fd-journey-stop-text">' + esc(j.trap) + '</p>'
+        + piecesHtml(j.trapPieces)
+        + '</div>';
+    }
     return '<div class="fd-journey-stop">'
       + '<h3 id="journey-trap-name" class="fd-journey-stop-h" tabindex="-1">' + esc(j.trapName) + '</h3>'
+      + (j.problemText ? '<p class="fd-journey-stop-plain">' + esc(j.problemText) + '</p>' : '')
+      + (j.problemQuestion ? '<button class="fd-journey-q-btn" id="j-trap-q">' + esc(j.problemQuestion) + '</button>' : '')
+      + '<div class="fd-journey-stop-where">'
+      + '<p class="fd-journey-stop-where-label">Where I saw this</p>'
       + '<p class="fd-journey-stop-text">' + esc(j.trap) + '</p>'
       + piecesHtml(j.trapPieces)
+      + '</div>'
       + '</div>';
   }
 
   function keyStopHtml(j) {
+    var hasQ = j.fixText || j.fixQuestion;
+    if (!hasQ) {
+      return '<div class="fd-journey-stop">'
+        + '<h3 id="journey-key-name" class="fd-journey-stop-h" tabindex="-1">' + esc(j.keyName) + '</h3>'
+        + '<p class="fd-journey-stop-text">' + esc(j.key) + '</p>'
+        + piecesHtml(j.keyPieces)
+        + '</div>';
+    }
     return '<div class="fd-journey-stop">'
       + '<h3 id="journey-key-name" class="fd-journey-stop-h" tabindex="-1">' + esc(j.keyName) + '</h3>'
+      + (j.fixText ? '<p class="fd-journey-stop-plain">' + esc(j.fixText) + '</p>' : '')
+      + (j.fixQuestion ? '<button class="fd-journey-q-btn" id="j-key-q">' + esc(j.fixQuestion) + '</button>' : '')
+      + '<div class="fd-journey-stop-where">'
+      + '<p class="fd-journey-stop-where-label">Where I saw this</p>'
       + '<p class="fd-journey-stop-text">' + esc(j.key) + '</p>'
       + piecesHtml(j.keyPieces)
+      + '</div>'
       + '</div>';
   }
 
@@ -438,7 +464,23 @@
 
     var tmp = document.createElement('div');
     tmp.innerHTML = html;
-    stopsEl.appendChild(tmp.firstChild);
+    var stopEl = tmp.firstChild;
+    stopsEl.appendChild(stopEl);
+
+    /* Wire up the in-stop question button (if present) */
+    var qBtn = stopEl.querySelector('.fd-journey-q-btn');
+    if (qBtn) {
+      qBtn.addEventListener('click', function () {
+        /* Neutralise this button so it no longer reads as signal-colour */
+        qBtn.style.background = '';
+        qBtn.style.color      = '';
+        qBtn.classList.remove('fd-journey-q-btn');
+        qBtn.classList.add('fd-journey-q-btn--used');
+        qBtn.disabled = true;
+        revealStop();
+      });
+      if (keepGoBtn) keepGoBtn.style.display = 'none';
+    }
 
     /* Announce before moving focus */
     if (announceEl) announceEl.textContent = labelText;

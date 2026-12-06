@@ -274,18 +274,22 @@ export default async function FrontDoor() {
       .map(item => ({ type: item._type, title: item.t, url: item.url }));
 
     return {
-      slug:           slugify(j.name),
-      question:       j.question,
-      before:         j.before,
-      trapName:       j.trapName,
-      trap:           j.trap,
-      keyName:        j.keyName,
-      key:            j.key,
-      after:          j.after,
-      questionForYou: j.questionForYou,
-      trapPieces:     trapPieces.map(({ type, title, url }) => ({ type, title, url })),
-      keyPieces:      keyPieces.map(({ type, title, url }) => ({ type, title, url })),
-      morePieces:     [...remaining.map(({ type, title, url }) => ({ type, title, url })), ...extra],
+      slug:            slugify(j.name),
+      question:        j.question,
+      before:          j.before,
+      trapName:        j.trapName,
+      trap:            j.trap,
+      keyName:         j.keyName,
+      key:             j.key,
+      after:           j.after,
+      questionForYou:  j.questionForYou,
+      problemText:     j.problemText     || '',
+      problemQuestion: j.problemQuestion || '',
+      fixText:         j.fixText         || '',
+      fixQuestion:     j.fixQuestion     || '',
+      trapPieces:      trapPieces.map(({ type, title, url }) => ({ type, title, url })),
+      keyPieces:       keyPieces.map(({ type, title, url }) => ({ type, title, url })),
+      morePieces:      [...remaining.map(({ type, title, url }) => ({ type, title, url })), ...extra],
     };
   });
 
