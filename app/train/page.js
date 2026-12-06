@@ -1,5 +1,5 @@
 import Script from 'next/script';
-import { getLibrary } from '../../lib/notion';
+import { getLibrary, getJourneys } from '../../lib/notion';
 import { classifyTowns, TOWNS } from '../../lib/towns';
 import questions from '../../data/questions-train.json';
 
@@ -66,7 +66,53 @@ export async function generateMetadata({ searchParams }) {
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 
 export default async function TrainPage() {
-  const data = await getLibrary();
+  const [data, rawJourneys] = await Promise.all([getLibrary(), getJourneys()]);
+
+  // ── Journey enrichment (same logic as homepage) ──────────────
+  const slugify = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  const storyById = new Map(data.stories.map(s => [s.nid.replace(/-/g, ''), s]));
+  const postById  = new Map(data.posts.map(p => [p.nid?.replace(/-/g, ''), p]));
+
+  const enrichedJourneys = rawJourneys.map(j => {
+    const norm = id => id.replace(/-/g, '');
+    const resolve = (ids, type) => ids.flatMap(id => {
+      const item = type === 'story' ? storyById.get(norm(id)) : postById.get(norm(id));
+      return item
+        ? [{ type, title: item.t, url: item.url, thread: item.thread || [], subjects: item.subjects || [] }]
+        : [];
+    });
+    const allPieces = [...resolve(j.piecesIds, 'story'), ...resolve(j.newsletterIds, 'post')];
+    const inText = (txt, pieces) => pieces.filter(p => txt.toLowerCase().includes(p.title.toLowerCase()));
+    const trapPieces = inText(j.trap, allPieces);
+    const keyPieces  = inText(j.key,  allPieces);
+    const shownUrls  = new Set([...trapPieces, ...keyPieces].map(p => p.url));
+    const remaining  = allPieces.filter(p => !shownUrls.has(p.url));
+    const pieceTags  = { thread: new Set(), subjects: new Set() };
+    for (const p of remaining) {
+      p.thread.forEach(t => pieceTags.thread.add(t));
+      p.subjects.forEach(s => pieceTags.subjects.add(s));
+    }
+    const allPieceUrls = new Set(allPieces.map(p => p.url));
+    const extra = [...data.stories.map(s => ({ ...s, _type: 'story' })), ...data.posts.map(p => ({ ...p, _type: 'post' }))]
+      .filter(item => !allPieceUrls.has(item.url) &&
+        (item.thread?.some(t => pieceTags.thread.has(t)) || item.subjects?.some(s => pieceTags.subjects.has(s))))
+      .slice(0, 3)
+      .map(item => ({ type: item._type, title: item.t, url: item.url }));
+    return {
+      slug:           slugify(j.name),
+      question:       j.question,
+      before:         j.before,
+      trapName:       j.trapName,
+      trap:           j.trap,
+      keyName:        j.keyName,
+      key:            j.key,
+      after:          j.after,
+      questionForYou: j.questionForYou,
+      trapPieces:     trapPieces.map(({ type, title, url }) => ({ type, title, url })),
+      keyPieces:      keyPieces.map(({ type, title, url }) => ({ type, title, url })),
+      morePieces:     [...remaining.map(({ type, title, url }) => ({ type, title, url })), ...extra],
+    };
+  });
 
   const townedStories = data.stories
     .filter(s => s.f && s.d)
@@ -87,6 +133,7 @@ export default async function TrainPage() {
     questions: Object.fromEntries(
       Object.entries(questions).filter(([k]) => !k.startsWith('_'))
     ),
+    journeys: enrichedJourneys.length >= 3 ? enrichedJourneys : [],
   };
   const json = JSON.stringify(trainData).replace(/</g, '\\u003c');
 

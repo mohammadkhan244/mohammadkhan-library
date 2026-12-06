@@ -1,6 +1,7 @@
 {
 const D = JSON.parse(document.getElementById('train-data').textContent);
 const { stories, towns, questions } = D;
+const journeys = D.journeys || [];
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmtWc = wc => wc ? wc.toLocaleString() + ' words' + (wc >= 100 ? ' · ~' + Math.round(wc/238) + ' min' : '') : '';
@@ -26,6 +27,10 @@ let route = [];       // town IDs visited in order
 let curTown = '';     // current town ID
 let curStory = null;  // current story object
 let carriage = [];    // picked-up stories (max 3)
+let mode       = 'story';  // 'story' | 'journey'
+let curJourney = null;
+let jStep      = 0;        // 0=spark 1=trap 2=key 3=closing
+let jCarriage  = [];       // {title, url, type}
 
 // ── helpers ──
 const townById = id => towns.find(t => t.id === id);
@@ -262,6 +267,7 @@ function buildBoard(dateStr, targetTime) {
 let boardPaused = false;
 let touchIdleTimer = null;
 let departureLoopActive = false;
+let boardPauseAttached  = false;
 let justDeparted = null;
 
 function pauseBoard() { boardPaused = true; }
@@ -271,6 +277,7 @@ function unpauseBoard() {
 }
 
 function attachBoardPauseListeners() {
+  if (boardPauseAttached) return; boardPauseAttached = true;
   const boardEl = $('depart-board'); if (!boardEl) return;
 
   boardEl.addEventListener('pointerenter', pauseBoard);
@@ -449,13 +456,17 @@ function startClock() {
 // ── boarding ──
 function board_(story) {
   if (!story) return;
+  mode = 'story';
   curStory = story;
   curTown = story.towns[0];
   route = [curTown];
   carriage = [];
+  const rideEl = $('train-ride');
+  if (rideEl) rideEl.classList.remove('journey-mode');
   showRide();
   renderAll();
   stopDepartureLoop();
+  stopJourneyDepartureLoop();
 }
 
 function stopDepartureLoop() {
@@ -476,7 +487,14 @@ function showLobby() {
   $('train-lobby').hidden = false;
   $('train-ride').hidden = true;
   timetableBuilt = false;
-  buildBoard();
+  mode = 'story'; curJourney = null; jStep = 0; jCarriage = [];
+  stopDepartureLoop();
+  stopJourneyDepartureLoop();
+  if (journeys.length >= 3) {
+    buildJourneyBoard();
+  } else {
+    buildBoard();
+  }
   startClock();
   initTimetableToggle();
 }
@@ -658,6 +676,7 @@ function renderNextDepartures() {
 
 // ── carriage panel (desktop sidebar) ──
 function updateCarriagePanel() {
+  if (mode === 'journey') { updateJourneyCarriagePanel(); return; }
   const panel = $('carriage-panel'); if (!panel) return;
   const count = carriage.length;
 
@@ -710,6 +729,7 @@ function updateCarriagePanel() {
 
 // ── render all ride components ──
 function renderAll() {
+  if (mode === 'journey') { renderJourneyAll(); return; }
   renderRoute();
   renderStop();
   renderOutWindow();
@@ -745,6 +765,7 @@ function toggleCarriage(s) {
 }
 
 function updateCarriageBar() {
+  if (mode === 'journey') { updateJourneyCarriageBar(); return; }
   const bar = $('carriage-bar');
   const chips = $('cb-chips');
   const combineBtn = $('cb-combine');
@@ -803,6 +824,9 @@ function renderCombineSheet(pairIdx) {
 
 // ── URL sharing ──
 function encodeState() {
+  if (mode === 'journey' && curJourney) {
+    return location.pathname + '?j=' + curJourney.slug;
+  }
   const r = route.join(',');
   const c = carriage.map(s => s.id).join(',');
   const params = new URLSearchParams({ r, s: curStory?.id || '', ...(c ? { c } : {}) });
@@ -811,6 +835,13 @@ function encodeState() {
 
 function restoreFromURL() {
   const p = new URLSearchParams(location.search);
+
+  // Journey link: ?j=<slug>
+  const jSlug = p.get('j');
+  if (jSlug && journeys.length >= 3) {
+    const ji = journeys.findIndex(j => j.slug === jSlug);
+    if (ji >= 0) { boardJourney(journeys[ji]); return true; }
+  }
 
   // Shareable departure link: ?d=YYYY-MM-DD&t=HH:MM
   const d = p.get('d'), t = p.get('t');
@@ -929,6 +960,348 @@ document.addEventListener('click', e => {
     openShareSheet(e.target.closest('#share-ride') || e.target.closest('#copy-ride'));
   }
 });
+
+// ── Journey mode ─────────────────────────────────────────────
+
+const JCHIP = { story: '#064f6e', post: '#d8a37b', book: '#71502f' };
+
+let jBoardRows    = [];
+let jDepartActive = false;
+let jDepartTimer  = null;
+
+function stopJourneyDepartureLoop() {
+  jDepartActive = false;
+  if (jDepartTimer) { clearTimeout(jDepartTimer); jDepartTimer = null; }
+}
+
+function boardJourney(j) {
+  if (!j) return;
+  mode = 'journey';
+  curJourney = j;
+  jStep = 0;
+  jCarriage = [];
+  const rideEl = $('train-ride');
+  if (rideEl) rideEl.classList.add('journey-mode');
+  showRide();
+  stopDepartureLoop();
+  stopJourneyDepartureLoop();
+  renderJourneyAll();
+}
+
+function renderJourneyAll() {
+  renderJourneyRoute();
+  renderJourneyStop();
+  renderJourneyNextDep();
+  updateJourneyCarriagePanel();
+  updateJourneyCarriageBar();
+}
+
+// ── Journey route strip ──
+
+function renderJourneyRoute() {
+  const bar = $('route-bar');
+  const lbl = $('route-label');
+  if (!bar || !curJourney) return;
+  const j = curJourney;
+  const q = j.question.length > 20 ? j.question.slice(0, 18) + '…' : j.question;
+  const steps = [
+    { label: q,          full: j.question },
+    { label: j.trapName, full: j.trapName },
+    { label: j.keyName,  full: j.keyName  },
+    { label: 'Done',     full: 'End of journey' },
+  ];
+  if (lbl) lbl.textContent = 'Your journey · ' + (jStep + 1) + ' of ' + steps.length;
+  const shareBtn = $('share-ride');
+  if (shareBtn) shareBtn.hidden = jStep < 3;
+
+  const parts = [];
+  steps.forEach((step, i) => {
+    if (i > 0) parts.push('<span class="rd-track' + (i > jStep ? ' rd-future' : '') + '" aria-hidden="true"></span>');
+    const isCur    = i === jStep;
+    const isPast   = i < jStep;
+    const isFuture = i > jStep;
+    const cls = isCur ? 'rd-seg rd-cur' : isPast ? 'rd-seg rd-past' : 'rd-seg rd-future';
+    parts.push(
+      '<div class="' + cls + '">'
+      + '<button class="rd-dot" aria-label="' + esc(isCur ? 'Current: ' + step.full : isPast ? 'Back to: ' + step.full : step.full) + '"'
+      + (isCur || isFuture ? ' disabled' : '') + '></button>'
+      + '<span class="rd-name">' + esc(step.label) + '</span>'
+      + '</div>'
+    );
+  });
+  bar.innerHTML = parts.join('');
+
+  bar.querySelectorAll('.rd-past button').forEach(btn => {
+    btn.onclick = () => {
+      const segs = [...bar.querySelectorAll('.rd-seg')];
+      const idx  = segs.indexOf(btn.closest('.rd-seg'));
+      if (idx < 0) return;
+      jStep = idx;
+      renderJourneyAll();
+    };
+  });
+}
+
+// ── Journey stop card ──
+
+function jPieceRowHtml(p) {
+  const chip   = JCHIP[p.type] || '#888';
+  const picked = jCarriage.some(c => c.url === p.url);
+  return '<div class="fd-journey-piece-row">'
+    + '<span class="fd-journey-piece-chip" style="background:' + chip + '" aria-hidden="true"></span>'
+    + '<a href="' + esc(p.url) + '" class="fd-journey-piece-title" target="_blank" rel="noopener noreferrer">'
+    + esc(p.title) + '<span class="sr-only"> (opens in a new tab)</span></a>'
+    + '<button class="pickup-btn j-pickup" data-url="' + esc(p.url) + '" data-title="' + esc(p.title) + '" data-type="' + esc(p.type) + '"' + (picked ? ' data-picked' : '') + '>'
+    + (picked ? '✓ In carriage' : 'Pick up')
+    + '</button></div>';
+}
+
+function jPiecesHtml(pieces) {
+  if (!pieces || !pieces.length) return '';
+  return '<div class="fd-journey-pieces">' + pieces.map(jPieceRowHtml).join('') + '</div>';
+}
+
+function renderJourneyStop() {
+  const el = $('current-stop'); if (!el || !curJourney) return;
+  const j  = curJourney;
+  let html = '';
+
+  if (jStep === 0) {
+    html = '<div class="stop-card">'
+      + '<div class="stop-card-hd"><span class="stop-town">A question worth asking</span></div>'
+      + '<h2 class="stop-title">' + esc(j.question) + '</h2>'
+      + '<p class="stop-desc">' + esc(j.before) + '</p>'
+      + '</div>';
+  } else if (jStep === 1) {
+    html = '<div class="stop-card">'
+      + '<div class="stop-card-hd"><span class="stop-town">Stop 1 of 3</span></div>'
+      + '<h2 class="stop-title">' + esc(j.trapName) + '</h2>'
+      + '<p class="stop-desc">' + esc(j.trap) + '</p>'
+      + jPiecesHtml(j.trapPieces)
+      + '</div>';
+  } else if (jStep === 2) {
+    html = '<div class="stop-card">'
+      + '<div class="stop-card-hd"><span class="stop-town">Stop 2 of 3</span></div>'
+      + '<h2 class="stop-title">' + esc(j.keyName) + '</h2>'
+      + '<p class="stop-desc">' + esc(j.key) + '</p>'
+      + jPiecesHtml(j.keyPieces)
+      + '</div>';
+  } else {
+    const more = j.morePieces && j.morePieces.length
+      ? '<div class="fd-journey-more"><p class="fd-journey-more-label">MORE ON THIS</p>' + jPiecesHtml(j.morePieces) + '</div>'
+      : '';
+    html = '<div class="stop-card">'
+      + '<div class="stop-card-hd"><span class="stop-town">End of the line</span></div>'
+      + '<p class="stop-desc">' + esc(j.after) + '</p>'
+      + '<p class="j-qfy"><strong>' + esc(j.questionForYou) + '</strong></p>'
+      + '<div class="fd-journey-closing-actions">'
+      + '<a href="/library" class="btn-sec">Explore the library</a>'
+      + '<a href="/work" class="btn-sec">Disagree? Good. Let\'s talk</a>'
+      + '</div>'
+      + more
+      + '</div>';
+  }
+
+  el.innerHTML = html;
+  el.querySelectorAll('.j-pickup').forEach(btn => {
+    btn.onclick = () => toggleJCarriage({ title: btn.dataset.title, url: btn.dataset.url, type: btn.dataset.type });
+  });
+}
+
+// ── Journey next departures ──
+
+function renderJourneyNextDep() {
+  const el   = $('next-departures');
+  const wrap = $('next-dep-wrap');
+  const ow   = $('out-window');
+  if (ow) ow.innerHTML = '';
+  if (!el) return;
+  if (wrap) wrap.hidden = false;
+
+  if (jStep < 3) {
+    el.innerHTML = '<button class="btn-primary" id="j-keep-going">Keep going →</button>';
+    const btn = $('j-keep-going');
+    if (btn) btn.onclick = () => {
+      jStep++;
+      renderJourneyAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+  } else {
+    const others = journeys.filter(j => j.slug !== curJourney.slug).slice(0, 3);
+    el.innerHTML = others.map(j => {
+      const title = j.question.length > 28 ? j.question.slice(0, 26) + '…' : j.question;
+      return '<button class="nd-card" data-slug="' + esc(j.slug) + '">'
+        + '<span class="nd-title">' + esc(title) + '</span>'
+        + '<span class="nd-town">Another question</span>'
+        + '</button>';
+    }).join('');
+    el.querySelectorAll('.nd-card').forEach(card => {
+      const j = journeys.find(j => j.slug === card.dataset.slug);
+      if (j) card.onclick = () => boardJourney(j);
+    });
+  }
+}
+
+// ── Journey carriage ──
+
+function toggleJCarriage(piece) {
+  const idx = jCarriage.findIndex(c => c.url === piece.url);
+  if (idx >= 0) {
+    jCarriage.splice(idx, 1);
+  } else {
+    if (jCarriage.length >= 3) return;
+    jCarriage.push(piece);
+  }
+  renderJourneyStop();
+  updateJourneyCarriagePanel();
+  updateJourneyCarriageBar();
+}
+
+function updateJourneyCarriagePanel() {
+  const panel = $('carriage-panel'); if (!panel) return;
+  const count = jCarriage.length;
+  const itemsHtml = jCarriage.map(p => {
+    const title = p.title.length > 32 ? p.title.slice(0, 30) + '…' : p.title;
+    return '<div class="cp-item">'
+      + '<div class="cp-info"><span class="cp-town">' + esc(p.type) + '</span>'
+      + '<span class="cp-item-title">' + esc(title) + '</span></div>'
+      + '<button class="cp-rm" data-url="' + esc(p.url) + '" aria-label="Remove ' + esc(p.title) + '">×</button>'
+      + '</div>';
+  }).join('');
+  panel.innerHTML =
+    '<div class="cp-hd"><span class="cp-title">Your carriage</span><span class="cp-seats">' + count + ' of 3 seats</span></div>'
+    + (count === 0 ? '<p class="cp-empty">Pick up pieces as you read. Up to 3 travel with you.</p>' : '')
+    + (count > 0 ? '<div class="cp-items">' + itemsHtml + '</div>' : '')
+    + '<button class="btn-copy-ride" id="copy-ride">Copy link to this journey</button>';
+  panel.querySelectorAll('.cp-rm').forEach(btn => {
+    const p = jCarriage.find(c => c.url === btn.dataset.url);
+    if (p) btn.onclick = () => toggleJCarriage(p);
+  });
+}
+
+function updateJourneyCarriageBar() {
+  const bar      = $('carriage-bar');
+  const chips    = $('cb-chips');
+  const combineBtn = $('cb-combine');
+  if (!bar || !chips) return;
+  bar.hidden = jCarriage.length === 0;
+  if (combineBtn) combineBtn.hidden = true;
+  chips.innerHTML = jCarriage.map(p => {
+    const title = p.title.length > 24 ? p.title.slice(0, 22) + '…' : p.title;
+    return '<button class="cb-chip" data-url="' + esc(p.url) + '" aria-label="Remove ' + esc(p.title) + ' from carriage">'
+      + esc(title) + '<span class="chip-x">×</span></button>';
+  }).join('');
+  chips.querySelectorAll('.cb-chip').forEach(chip => {
+    const p = jCarriage.find(c => c.url === chip.dataset.url);
+    if (p) chip.onclick = () => toggleJCarriage(p);
+  });
+}
+
+// ── Journey departures board ──
+
+function buildJourneyBoard() {
+  const board = $('depart-rows'); if (!board) return;
+  let mins = 6 * 60;
+  jBoardRows = Array.from({ length: 6 }, (_, i) => {
+    const h    = Math.floor(mins / 60) % 24;
+    const m    = mins % 60;
+    const time = String(h).padStart(2, '0') + ':' + String(m).padStart(2, '0');
+    mins += 90 + Math.floor(Math.random() * 30);
+    return { j: journeys[i % journeys.length], time };
+  });
+  board.innerHTML = '';
+  jBoardRows.forEach((row, i) => board.appendChild(buildJourneyRowEl(row, i, false)));
+  startJourneyDepartureLoop();
+}
+
+function buildJourneyRowEl(row, rowIdx, blankContent) {
+  const btn = document.createElement('button');
+  btn.className = 'depart-row';
+  btn.setAttribute('aria-label', esc('Board: ' + row.j.question));
+  const dest = blankContent ? makeFlapChars('', DEST_LEN) : makeFlapChars(truncDest(row.j.question), DEST_LEN);
+  const line = blankContent ? makeFlapChars('', LINE_LEN) : makeFlapChars('JOURNEY', LINE_LEN);
+  const st   = rowIdx === 0 ? { cls: 'dr-status--boarding', text: 'BOARDING' } : { cls: '', text: 'ON TIME' };
+  btn.innerHTML =
+    '<span class="dr-time">' + esc(row.time) + '</span>'
+    + '<span class="dr-dest">' + dest + '</span>'
+    + '<span class="dr-line">' + line + '</span>'
+    + '<span class="dr-status' + (st.cls ? ' ' + st.cls : '') + '">' + st.text + '</span>'
+    + '<span class="dr-board">BOARD →</span>';
+  btn.onclick = () => boardJourney(row.j);
+  return btn;
+}
+
+function startJourneyDepartureLoop() {
+  if (jDepartActive) return;
+  jDepartActive = true;
+  attachBoardPauseListeners();
+  scheduleJDep();
+  function scheduleJDep() {
+    if (!jDepartActive) return;
+    jDepartTimer = setTimeout(() => {
+      if (!boardPaused && !document.hidden) doJourneyDeparture();
+      scheduleJDep();
+    }, 10000 + Math.random() * 2000);
+  }
+}
+
+function doJourneyDeparture() {
+  const board   = $('depart-rows');
+  const boardEl = $('depart-board');
+  if (!board || !boardEl) return;
+  if (board.querySelector('.depart-row:active')) return;
+  const topRow = board.querySelector('.depart-row'); if (!topRow) return;
+  const reduced = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+
+  const last      = jBoardRows[jBoardRows.length - 1];
+  const lastIdx   = journeys.findIndex(j => j.slug === last.j.slug);
+  const nextJ     = journeys[(lastIdx + 1) % journeys.length];
+  const [lh, lm]  = last.time.split(':').map(Number);
+  const nextMins  = (lh * 60 + lm + 90 + Math.floor(Math.random() * 30)) % (24 * 60);
+  const nextTime  = String(Math.floor(nextMins / 60)).padStart(2, '0') + ':' + String(nextMins % 60).padStart(2, '0');
+  const nextRow   = { j: nextJ, time: nextTime };
+  jBoardRows.push(nextRow);
+  jBoardRows.shift();
+
+  if (reduced) {
+    topRow.remove();
+    const newR = buildJourneyRowEl(nextRow, 5, false);
+    newR.classList.add('dr-new-entry');
+    board.appendChild(newR);
+    board.querySelectorAll('.depart-row').forEach((r, i) => {
+      const st = r.querySelector('.dr-status'); if (!st) return;
+      st.className = 'dr-status' + (i === 0 ? ' dr-status--boarding' : '');
+      st.textContent = i === 0 ? 'BOARDING' : 'ON TIME';
+    });
+    newR.addEventListener('animationend', () => newR.classList.remove('dr-new-entry'), { once: true });
+    return;
+  }
+
+  animateFlapEl(topRow.querySelector('.dr-dest'), '', DEST_LEN, false);
+  animateFlapEl(topRow.querySelector('.dr-line'), '', LINE_LEN, false);
+  setTimeout(() => {
+    const newRow  = buildJourneyRowEl(nextRow, 5, true);
+    board.appendChild(newRow);
+    const frozenH = boardEl.offsetHeight;
+    boardEl.style.height = frozenH + 'px';
+    const rowH = topRow.getBoundingClientRect().height || 44;
+    board.style.transition = 'transform 250ms ease';
+    board.style.transform  = `translateY(-${rowH}px)`;
+    setTimeout(() => {
+      board.style.transition = '';
+      board.style.transform  = '';
+      boardEl.style.height   = '';
+      topRow.remove();
+      board.querySelectorAll('.depart-row').forEach((r, i) => {
+        const st = r.querySelector('.dr-status'); if (!st) return;
+        st.className  = 'dr-status' + (i === 0 ? ' dr-status--boarding' : '');
+        st.textContent = i === 0 ? 'BOARDING' : 'ON TIME';
+      });
+      animateFlapEl(newRow.querySelector('.dr-dest'), truncDest(nextJ.question), DEST_LEN, false);
+      animateFlapEl(newRow.querySelector('.dr-line'), 'JOURNEY', LINE_LEN, false);
+    }, 260);
+  }, 650);
+}
 
 // ── init ──
 if (!restoreFromURL()) showLobby();
