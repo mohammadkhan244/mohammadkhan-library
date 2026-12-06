@@ -296,3 +296,265 @@
   document.addEventListener('scroll',  function () { if (wanderVisible) hideIdle(); }, { passive: true });
 
 })();
+
+/* ── Journeys (Wander redesign) ───────────────────────────────── */
+(function () {
+  'use strict';
+
+  var jDataEl = document.getElementById('journey-data');
+  if (!jDataEl) return;
+  var jData;
+  try { jData = JSON.parse(jDataEl.textContent); } catch (_) { return; }
+  if (!jData || !jData.journeys || jData.journeys.length < 3) return;
+
+  var journeys = jData.journeys;
+  var journeyReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  /* State */
+  var state = { ji: jData.initialIdx || 0, stop: 0, remaining: [], animating: false };
+
+  /* ?j= slug override */
+  var params = new URLSearchParams(window.location.search);
+  var jSlug = params.get('j');
+  if (jSlug) {
+    var idx = journeys.findIndex(function (j) { return j.slug === jSlug; });
+    if (idx >= 0) state.ji = idx;
+  }
+
+  /* Shuffle helper (Fisher-Yates) */
+  function shuffle(arr) {
+    for (var i = arr.length - 1; i > 0; i--) {
+      var k = Math.floor(Math.random() * (i + 1));
+      var t = arr[i]; arr[i] = arr[k]; arr[k] = t;
+    }
+    return arr;
+  }
+  function refillRemaining() {
+    var arr = [];
+    for (var i = 0; i < journeys.length; i++) { if (i !== state.ji) arr.push(i); }
+    state.remaining = shuffle(arr);
+  }
+  refillRemaining();
+
+  /* DOM refs */
+  var innerEl    = document.querySelector('.fd-wander-inner');
+  var questionEl = document.getElementById('journey-question');
+  var beforeEl   = document.getElementById('journey-before');
+  var stopsEl    = document.getElementById('journey-stops');
+  var keepGoBtn  = document.getElementById('journey-keep-going');
+  var anotherBtn = document.getElementById('journey-another');
+  var copyBtn    = document.getElementById('journey-copy');
+  var announceEl = document.getElementById('journey-announce');
+  var jIdleEl    = document.getElementById('wander-idle');
+  if (!questionEl || !stopsEl) return;
+
+  /* If ?j= overrides the daily pick, update the DOM immediately */
+  if (state.ji !== (jData.initialIdx || 0)) {
+    var jOverride = journeys[state.ji];
+    questionEl.textContent = jOverride.question;
+    if (beforeEl) beforeEl.textContent = jOverride.before;
+  }
+
+  /* HTML escaping */
+  function esc(s) {
+    return String(s)
+      .replace(/&/g, '&amp;').replace(/</g, '&lt;')
+      .replace(/>/g, '&gt;').replace(/"/g, '&quot;');
+  }
+
+  /* Type colour chips */
+  var CHIP = { story: '#064f6e', post: '#d8a37b', book: '#71502f' };
+
+  /* Piece row HTML */
+  function pieceRowHtml(p) {
+    var chip = CHIP[p.type] || '#888';
+    return '<div class="fd-journey-piece-row">'
+      + '<span class="fd-journey-piece-chip" style="background:' + chip + '" aria-hidden="true"></span>'
+      + '<a href="' + esc(p.url) + '" class="fd-journey-piece-title"'
+      + ' target="_blank" rel="noopener noreferrer">'
+      + esc(p.title)
+      + '<span class="sr-only"> (opens in a new tab)</span>'
+      + '</a>'
+      + '<a href="' + esc(p.url) + '" class="fd-journey-piece-read"'
+      + ' target="_blank" rel="noopener noreferrer">'
+      + 'Read<span class="sr-only"> ' + esc(p.title) + ' (opens in a new tab)</span>'
+      + '</a>'
+      + '</div>';
+  }
+
+  function piecesHtml(pieces) {
+    if (!pieces || !pieces.length) return '';
+    return '<div class="fd-journey-pieces">' + pieces.map(pieceRowHtml).join('') + '</div>';
+  }
+
+  /* Stop HTML builders */
+  function trapStopHtml(j) {
+    return '<div class="fd-journey-stop">'
+      + '<h3 id="journey-trap-name" class="fd-journey-stop-h" tabindex="-1">' + esc(j.trapName) + '</h3>'
+      + '<p class="fd-journey-stop-text">' + esc(j.trap) + '</p>'
+      + piecesHtml(j.trapPieces)
+      + '</div>';
+  }
+
+  function keyStopHtml(j) {
+    return '<div class="fd-journey-stop">'
+      + '<h3 id="journey-key-name" class="fd-journey-stop-h" tabindex="-1">' + esc(j.keyName) + '</h3>'
+      + '<p class="fd-journey-stop-text">' + esc(j.key) + '</p>'
+      + piecesHtml(j.keyPieces)
+      + '</div>';
+  }
+
+  function closingStopHtml(j) {
+    var more = '';
+    if (j.morePieces && j.morePieces.length) {
+      more = '<div class="fd-journey-more">'
+        + '<p class="fd-journey-more-label">MORE ON THIS</p>'
+        + piecesHtml(j.morePieces)
+        + '</div>';
+    }
+    return '<div class="fd-journey-stop fd-journey-stop--closing" tabindex="-1">'
+      + '<p class="fd-journey-after">' + esc(j.after) + '</p>'
+      + '<p class="fd-journey-qfy"><strong>' + esc(j.questionForYou) + '</strong></p>'
+      + '<div class="fd-journey-closing-actions">'
+      + '<a href="/train" class="fd-btn-outlined">Hop on this train of thought</a>'
+      + '<a href="/work" class="fd-btn-outlined">Disagree? Good. Let\'s talk</a>'
+      + '</div>'
+      + more
+      + '</div>';
+  }
+
+  /* Reveal the next stop */
+  function revealStop() {
+    var j = journeys[state.ji];
+    var html, labelText, headingId;
+    if (state.stop === 0) {
+      html = trapStopHtml(j); labelText = j.trapName; headingId = 'journey-trap-name'; state.stop = 1;
+    } else if (state.stop === 1) {
+      html = keyStopHtml(j);  labelText = j.keyName;  headingId = 'journey-key-name';  state.stop = 2;
+    } else if (state.stop === 2) {
+      html = closingStopHtml(j); labelText = j.questionForYou; headingId = null; state.stop = 3;
+      if (keepGoBtn) keepGoBtn.style.display = 'none';
+    } else { return; }
+
+    var tmp = document.createElement('div');
+    tmp.innerHTML = html;
+    stopsEl.appendChild(tmp.firstChild);
+
+    /* Announce before moving focus */
+    if (announceEl) announceEl.textContent = labelText;
+
+    if (headingId) {
+      var hEl = document.getElementById(headingId);
+      if (hEl) hEl.focus();
+    } else {
+      var closingDiv = stopsEl.querySelector('.fd-journey-stop--closing');
+      if (closingDiv) closingDiv.focus();
+    }
+
+    if (jIdleEl) jHideIdle();
+  }
+
+  /* Keep Going */
+  if (keepGoBtn) {
+    keepGoBtn.addEventListener('click', function () {
+      if (state.animating) return;
+      revealStop();
+    });
+  }
+
+  /* Atomic swap: update question + before, clear stops, reset state */
+  function swapJourney(newJi) {
+    var j = journeys[newJi];
+    state.ji   = newJi;
+    state.stop = 0;
+    if (keepGoBtn) keepGoBtn.style.display = '';
+    stopsEl.innerHTML = '';
+
+    history.replaceState({}, '', '/?j=' + j.slug);
+    refillRemaining();
+
+    if (!journeyReduced && innerEl) {
+      state.animating = true;
+      innerEl.style.opacity = '0';
+      setTimeout(function () {
+        questionEl.textContent = j.question;
+        if (beforeEl) beforeEl.textContent = j.before;
+        innerEl.style.opacity = '';
+        state.animating = false;
+        questionEl.focus();
+      }, 200);
+    } else {
+      questionEl.textContent = j.question;
+      if (beforeEl) beforeEl.textContent = j.before;
+      questionEl.focus();
+    }
+  }
+
+  /* Another question — no-repeat cycle */
+  if (anotherBtn) {
+    anotherBtn.addEventListener('click', function () {
+      if (state.animating) return;
+      if (!state.remaining.length) refillRemaining();
+      var nextJi = state.remaining.pop();
+      if (nextJi === undefined) return;
+      swapJourney(nextJi);
+      if (jIdleEl) jHideIdle();
+    });
+  }
+
+  /* Copy link */
+  if (copyBtn) {
+    copyBtn.addEventListener('click', function () {
+      var j = journeys[state.ji];
+      var url = window.location.origin + '/?j=' + j.slug;
+      if (navigator.clipboard) {
+        navigator.clipboard.writeText(url).then(function () {
+          var orig = copyBtn.textContent;
+          copyBtn.textContent = 'Copied!';
+          setTimeout(function () { copyBtn.textContent = orig; }, 2000);
+        }).catch(function () {});
+      }
+    });
+  }
+
+  /* Idle timer */
+  var jIdleTimer = null, journeyVisible = false;
+  function jShowIdle() {
+    if (!jIdleEl) return;
+    jIdleEl.setAttribute('aria-hidden', 'false');
+    jIdleEl.classList.add('fd-wander-idle--on');
+  }
+  function jHideIdle() {
+    if (jIdleEl) {
+      jIdleEl.setAttribute('aria-hidden', 'true');
+      jIdleEl.classList.remove('fd-wander-idle--on');
+    }
+    clearTimeout(jIdleTimer);
+    if (journeyVisible) jScheduleIdle();
+  }
+  function jScheduleIdle() {
+    clearTimeout(jIdleTimer);
+    jIdleTimer = setTimeout(function () { if (journeyVisible) jShowIdle(); }, 20000);
+  }
+
+  var journeySection = document.getElementById('wander');
+  if (journeySection && 'IntersectionObserver' in window) {
+    new IntersectionObserver(function (entries) {
+      journeyVisible = entries[0].isIntersecting;
+      if (journeyVisible) {
+        jScheduleIdle();
+      } else {
+        clearTimeout(jIdleTimer);
+        if (jIdleEl) {
+          jIdleEl.setAttribute('aria-hidden', 'true');
+          jIdleEl.classList.remove('fd-wander-idle--on');
+        }
+      }
+    }, { threshold: 0.1 }).observe(journeySection);
+  }
+
+  document.addEventListener('click',   function () { if (journeyVisible) jHideIdle(); });
+  document.addEventListener('keydown', function () { if (journeyVisible) jHideIdle(); });
+  document.addEventListener('scroll',  function () { if (journeyVisible) jHideIdle(); }, { passive: true });
+
+})();

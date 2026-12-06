@@ -1,0 +1,44 @@
+[
+  {
+    "name": "What stories are you living that you didn't choose?",
+    "order": 1,
+    "question": "What stories are you living that you didn't choose?",
+    "before": "Most of the time, we're not writing our own story. We're living one that was handed to us — by family, culture, or circumstance — and rarely stop to notice.",
+    "trapName": "The Inheritance",
+    "trap": "The trap is assuming the story makes sense. We fill in the gaps, explain away contradictions, and convince ourselves we've understood something we were simply handed.",
+    "keyName": "The Rewrite",
+    "key": "The key is noticing the gap between the story you're in and the one you'd choose. That gap is where the work starts — and where fiction has always lived.",
+    "after": "Every story you've absorbed without question is an opportunity. Not to tear it down, but to understand why it was built.",
+    "questionForYou": "What's one story you've inherited that you've never examined?",
+    "piecesIds": [],
+    "newsletterIds": []
+  },
+  {
+    "name": "Why do smart people talk themselves into bad decisions?",
+    "order": 2,
+    "question": "Why do smart people talk themselves into bad decisions?",
+    "before": "Intelligence doesn't protect you from bad decisions. If anything, it gives you better tools to build a convincing case for the thing you already wanted to do.",
+    "trapName": "The Rationalisation Engine",
+    "trap": "The trap is mistaking a good argument for a good reason. The smarter you are, the more convincing the argument you can build — even when the conclusion was chosen before the reasoning started.",
+    "keyName": "The Second Question",
+    "key": "The key is asking a second question after you've built your case: what would I have to believe for this to be wrong? That question cuts through the rationalisation because it forces the conclusion to defend itself.",
+    "after": "The best thinking isn't the most airtight. It's the most honest about what it doesn't know.",
+    "questionForYou": "What's a decision you've already made that you're currently 'thinking through'?",
+    "piecesIds": [],
+    "newsletterIds": []
+  },
+  {
+    "name": "What does it take to change your mind about something important?",
+    "order": 3,
+    "question": "What does it take to change your mind about something important?",
+    "before": "We all claim to be open-minded, but actual mind-changing is rare. Not because new evidence is rare — but because updating a core belief costs something.",
+    "trapName": "The Identity Lock",
+    "trap": "The trap is that most beliefs aren't just positions — they're load-bearing parts of an identity. Changing them means admitting you were wrong in a way that ripples backwards through your past.",
+    "keyName": "The Update Cost",
+    "key": "The key is separating the belief from the believer. The person who held the old view wasn't stupid — they were working with what they had. Letting go of a belief doesn't mean condemning your past self for holding it.",
+    "after": "Changing your mind well is a skill. It starts with noticing when you're defending a position instead of examining it.",
+    "questionForYou": "What's one belief you hold where you can't quite remember how you came to hold it?",
+    "piecesIds": [],
+    "newsletterIds": []
+  }
+]

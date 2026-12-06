@@ -1,5 +1,5 @@
 import Script from 'next/script';
-import { getLibrary, getNotionBooks } from '../lib/notion';
+import { getLibrary, getNotionBooks, getJourneys } from '../lib/notion';
 import HeroScene from '../components/HeroScene';
 import { copy } from '../data/copy';
 import threadQuestions from '../data/thread-questions.json';
@@ -153,9 +153,10 @@ function WanderCard({ type, items }) {
 // ── Page ──────────────────────────────────────────────────────
 
 export default async function FrontDoor() {
-  const [data, notionBooks] = await Promise.all([
+  const [data, notionBooks, rawJourneys] = await Promise.all([
     getLibrary(),
     getNotionBooks(),
+    getJourneys(),
   ]);
 
   const now = new Date();
@@ -231,6 +232,65 @@ export default async function FrontDoor() {
     .replace('{books}',   notionBooks.length);
 
   const wanderJson = JSON.stringify({ threads: eligibleThreads, initialIdx: tIdx })
+    .replace(/</g, '\\u003c');
+
+  // ── Journey enrichment ────────────────────────────────────────
+  const slugify = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+  // nid is stored with dashes in both live data and snapshot; normalize both sides when matching
+  const storyById = new Map(data.stories.map(s => [s.nid.replace(/-/g, ''), s]));
+  const postById  = new Map(data.posts.map(p => [p.nid?.replace(/-/g, ''), p]));
+
+  const enrichedJourneys = rawJourneys.map(j => {
+    const norm = id => id.replace(/-/g, '');
+    const resolve = (ids, type) => ids.flatMap(id => {
+      const item = type === 'story' ? storyById.get(norm(id)) : postById.get(norm(id));
+      return item
+        ? [{ type, title: item.t, url: item.url, thread: item.thread || [], subjects: item.subjects || [] }]
+        : [];
+    });
+    const allPieces = [...resolve(j.piecesIds, 'story'), ...resolve(j.newsletterIds, 'post')];
+
+    const inText = (txt, pieces) => pieces.filter(p => txt.toLowerCase().includes(p.title.toLowerCase()));
+    const trapPieces = inText(j.trap, allPieces);
+    const keyPieces  = inText(j.key,  allPieces);
+    const shownUrls  = new Set([...trapPieces, ...keyPieces].map(p => p.url));
+    const remaining  = allPieces.filter(p => !shownUrls.has(p.url));
+
+    // Extra: ≤3 library items sharing Thread/Subjects with any remaining piece
+    const pieceTags = { thread: new Set(), subjects: new Set() };
+    for (const p of remaining) {
+      p.thread.forEach(t => pieceTags.thread.add(t));
+      p.subjects.forEach(s => pieceTags.subjects.add(s));
+    }
+    const allPieceUrls = new Set(allPieces.map(p => p.url));
+    const extra = [
+      ...data.stories.map(s => ({ ...s, _type: 'story' })),
+      ...data.posts.map(p => ({ ...p, _type: 'post' })),
+    ]
+      .filter(item => !allPieceUrls.has(item.url) &&
+        (item.thread?.some(t => pieceTags.thread.has(t)) || item.subjects?.some(s => pieceTags.subjects.has(s))))
+      .slice(0, 3)
+      .map(item => ({ type: item._type, title: item.t, url: item.url }));
+
+    return {
+      slug:           slugify(j.name),
+      question:       j.question,
+      before:         j.before,
+      trapName:       j.trapName,
+      trap:           j.trap,
+      keyName:        j.keyName,
+      key:            j.key,
+      after:          j.after,
+      questionForYou: j.questionForYou,
+      trapPieces:     trapPieces.map(({ type, title, url }) => ({ type, title, url })),
+      keyPieces:      keyPieces.map(({ type, title, url }) => ({ type, title, url })),
+      morePieces:     [...remaining.map(({ type, title, url }) => ({ type, title, url })), ...extra],
+    };
+  });
+
+  const jIdx = enrichedJourneys.length > 0 ? dayOfYear % enrichedJourneys.length : 0;
+  const initialJourney = enrichedJourneys[jIdx] ?? null;
+  const journeyJson = JSON.stringify({ journeys: enrichedJourneys, initialIdx: jIdx })
     .replace(/</g, '\\u003c');
 
   return (
@@ -350,37 +410,31 @@ export default async function FrontDoor() {
         </a>
       </section>
 
-      {/* ── Wander ── */}
-      {initialThread && (
+      {/* ── Wander / Journeys ── */}
+      {enrichedJourneys.length >= 3 && initialJourney && (
         <section id="wander" className="fd-exploring band" aria-label="Wander">
           <p className="fd-exp-label">A QUESTION WORTH ASKING</p>
+          <div id="journey-announce" aria-live="polite" className="sr-only"></div>
           <div className="fd-wander-inner">
-            <h2 id="wander-question" className="fd-wander-h2" tabIndex={-1} aria-live="polite">
-              {initialThread.visitorQuestion}
-            </h2>
-            <p id="wander-thread" className="fd-wander-thread">
-              THREAD: {initialThread.name}
-            </p>
-            <p className="fd-wander-intro">
-              I keep coming back to this question, too. Here&apos;s what I&apos;ve written, shared, and read along the way.
-            </p>
-            <div id="wander-cards" className="fd-wander-cards">
-              {initialThread.story.length      > 0 && <WanderCard type="story"      items={initialThread.story} />}
-              {initialThread.newsletter.length > 0 && <WanderCard type="newsletter" items={initialThread.newsletter} />}
-              {initialThread.book.length       > 0 && <WanderCard type="book"       items={initialThread.book} />}
+            <div id="journey-spark">
+              <h2 id="journey-question" className="fd-wander-h2" tabIndex={-1}>
+                {initialJourney.question}
+              </h2>
+              <p id="journey-before" className="fd-journey-before">
+                {initialJourney.before}
+              </p>
             </div>
+            <div id="journey-stops"></div>
             <div className="fd-exp-actions">
-              <a id="wander-train" href={'/train?thread=' + encodeURIComponent(initialThread.name)} className="fd-btn-outlined">
-                {copy.trainButton} →
-              </a>
-              {eligibleThreads.length >= 2 && (
-                <button id="wander-shuffle" type="button" className="fd-btn-outlined">
-                  Another question ↻
-                </button>
-              )}
-              <a href="/work" className="fd-btn-outlined">
-                {copy.talkButton} →
-              </a>
+              <button id="journey-keep-going" className="fd-btn-keep-going" type="button">
+                Keep going
+              </button>
+              <button id="journey-another" className="fd-wcard-another" type="button">
+                Another question ↻
+              </button>
+              <button id="journey-copy" className="fd-btn-ghost" type="button">
+                Copy link
+              </button>
             </div>
             <p id="wander-idle" className="fd-wander-idle" aria-hidden="true">
               {copy.idleLine}
@@ -443,6 +497,11 @@ export default async function FrontDoor() {
         id="wander-data"
         type="application/json"
         dangerouslySetInnerHTML={{ __html: wanderJson }}
+      />
+      <script
+        id="journey-data"
+        type="application/json"
+        dangerouslySetInnerHTML={{ __html: journeyJson }}
       />
       <Script src="/home.js" strategy="afterInteractive" />
     </>
