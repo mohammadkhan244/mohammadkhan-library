@@ -1,3 +1,67 @@
+/* ── Welcome overlay ──────────────────────────────────────── */
+(function () {
+  if (document.documentElement.dataset.welcome !== '1') return;
+  var overlay  = document.getElementById('welcome-overlay');
+  var startBtn = document.getElementById('welcome-start');
+  var skipLink = document.getElementById('welcome-skip');
+  if (!overlay || !startBtn) return;
+
+  startBtn.focus();
+
+  function scrollToWander() {
+    var el = document.getElementById('wander');
+    if (!el) return;
+    var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    el.scrollIntoView({ behavior: reduced ? 'instant' : 'smooth' });
+  }
+
+  function returnFocus() {
+    document.body.setAttribute('tabindex', '-1');
+    document.body.focus();
+    document.body.removeAttribute('tabindex');
+  }
+
+  function closeOverlay(thenScroll) {
+    try { localStorage.setItem('welcomed', '1'); } catch (_) {}
+    var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    overlay.classList.add('welcome-closing');
+    function finish() {
+      delete document.documentElement.dataset.welcome;
+      overlay.classList.remove('welcome-closing');
+      returnFocus();
+      if (thenScroll) scrollToWander();
+    }
+    if (reduced) { finish(); } else { setTimeout(finish, 150); }
+  }
+
+  startBtn.addEventListener('click', function () { closeOverlay(true); });
+
+  if (skipLink) {
+    skipLink.addEventListener('click', function () {
+      try { localStorage.setItem('welcomed', '1'); } catch (_) {}
+      /* natural navigation to /library proceeds via href */
+    });
+  }
+
+  document.addEventListener('keydown', function (e) {
+    if (document.documentElement.dataset.welcome !== '1') return;
+    if (e.key === 'Escape') { e.preventDefault(); closeOverlay(true); }
+  });
+
+  /* Tab trap: cycle between the two controls only */
+  overlay.addEventListener('keydown', function (e) {
+    if (e.key !== 'Tab') return;
+    var focusable = [startBtn, skipLink].filter(Boolean);
+    if (focusable.length < 2) return;
+    var first = focusable[0], last = focusable[focusable.length - 1];
+    if (e.shiftKey && document.activeElement === first) {
+      e.preventDefault(); last.focus();
+    } else if (!e.shiftKey && document.activeElement === last) {
+      e.preventDefault(); first.focus();
+    }
+  });
+})();
+
 /* home.js — front door interactivity */
 
 (function () {

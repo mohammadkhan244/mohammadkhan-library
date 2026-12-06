@@ -3,6 +3,7 @@ import { getLibrary, getNotionBooks } from '../lib/notion';
 import HeroScene from '../components/HeroScene';
 import { copy } from '../data/copy';
 import threadQuestions from '../data/thread-questions.json';
+import siteData from '../data/site.json';
 
 export const revalidate = 3600;
 
@@ -232,8 +233,24 @@ export default async function FrontDoor() {
   const wanderJson = JSON.stringify({ threads: eligibleThreads, initialIdx: tIdx })
     .replace(/</g, '\\u003c');
 
+  const welcomeHeadline = siteData.subscribers != null
+    ? copy.subscribers.replace('{n}', siteData.subscribers)
+    : null;
+
   return (
     <>
+      {/* ── Welcome overlay ── */}
+      {welcomeHeadline && (
+        <div id="welcome-overlay" className="welcome-overlay" role="dialog" aria-modal="true" aria-labelledby="welcome-h1">
+          <p className="welcome-label">Mohammad Khan · Library</p>
+          <div className="welcome-inner">
+            <h1 id="welcome-h1" className="welcome-h1">{welcomeHeadline}</h1>
+            <button id="welcome-start" type="button" className="welcome-btn-cta">{copy.startWandering}</button>
+            <a id="welcome-skip" href="/library" className="welcome-skip">{copy.skipTour}</a>
+          </div>
+        </div>
+      )}
+
       {/* ── Site header ── */}
       <header className="fd-header">
         <a href="/" className="fd-logo" aria-label="Mohammad Khan — home">MOHAMMAD KHAN</a>
