@@ -1,4 +1,11 @@
 export const copy = {
+  welcome: {
+    eyebrow:     "HI, I'M MOHAMMAD KHAN",
+    headline:    "I write stories and essays, and build tools, to think through hard questions.",
+    body:        "This is my library: everything I've made, plus a train ride through the questions I keep coming back to. Pick one, follow it through the pieces, and see where you end up. At the end you get a ticket to share.",
+    signoffText: "I hope you'll wander with me. — ",
+    signoffName: "Mohammad",
+  },
   subscribers:    '{n} wanderers are already lost in here. Join them.',
   startWandering: 'Start wandering',
   skipTour:       'Nah, just show me the shelves',

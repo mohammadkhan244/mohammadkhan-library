@@ -233,20 +233,27 @@ export default async function FrontDoor() {
   const wanderJson = JSON.stringify({ threads: eligibleThreads, initialIdx: tIdx })
     .replace(/</g, '\\u003c');
 
-  const welcomeHeadline = siteData.subscribers != null
-    ? copy.subscribers.replace('{n}', siteData.subscribers)
-    : null;
-
   return (
     <>
       {/* ── Welcome overlay ── */}
-      {welcomeHeadline && (
+      {siteData.subscribers != null && (
         <div id="welcome-overlay" className="welcome-overlay" role="dialog" aria-modal="true" aria-labelledby="welcome-h1">
           <p className="welcome-label">Mohammad Khan · Library</p>
-          <div className="welcome-inner">
-            <h1 id="welcome-h1" className="welcome-h1">{welcomeHeadline}</h1>
-            <button id="welcome-start" type="button" className="welcome-btn-cta">{copy.startWandering}</button>
-            <a id="welcome-skip" href="/library" className="welcome-skip">{copy.skipTour}</a>
+          <div className="welcome-layout">
+            <div className="welcome-art" aria-hidden="true">
+              <HeroScene />
+            </div>
+            <div className="welcome-text">
+              <p className="welcome-eyebrow">{copy.welcome.eyebrow}</p>
+              <h1 id="welcome-h1" className="welcome-h1">{copy.welcome.headline}</h1>
+              <p className="welcome-body">{copy.welcome.body}</p>
+              <p className="welcome-signoff">{copy.welcome.signoffText}<em>{copy.welcome.signoffName}</em></p>
+              <div className="welcome-box">
+                <button id="welcome-start" type="button" className="welcome-btn-cta">{copy.startWandering}</button>
+                <span className="welcome-count">{copy.subscribers.replace('{n}', siteData.subscribers)}</span>
+              </div>
+              <a id="welcome-skip" href="/library" className="welcome-skip">{copy.skipTour}</a>
+            </div>
           </div>
         </div>
       )}
@@ -285,13 +292,9 @@ export default async function FrontDoor() {
         {/* Left column */}
         <div className="fd-hero-left">
           <h1 className="fd-h1">
-            <span className="sr-only">
-              I write stories to see where an idea leads. I build tools to see problems differently. I take things apart to understand how they work.
-            </span>
-            <span aria-hidden="true" className="fd-h1-wrap">
-              <span className="fd-h1-sizer">I <span className="fd-phrase-accent">take things apart</span><span className="fd-phrase-rest"> to understand how they work.</span></span>
-              <span className="fd-h1-live">I{' '}<span id="h1-phrase" className="fd-phrase"><span className="fd-phrase-accent">write stories</span><span className="fd-phrase-rest"> to see where an idea leads.</span></span></span>
-            </span>
+            {copy.welcome.headline.slice(0, copy.welcome.headline.indexOf('stories'))}
+            <span className="fd-phrase-accent">stories</span>
+            {copy.welcome.headline.slice(copy.welcome.headline.indexOf('stories') + 'stories'.length)}
           </h1>
           <p className="fd-subline">Engineer and writer. I&apos;m curious how things work, and why they go wrong.</p>
 
