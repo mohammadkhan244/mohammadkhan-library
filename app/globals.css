@@ -949,7 +949,7 @@ body:has([data-nook]){background:#0d1829}
 .fd-journey-closing-actions{display:flex;gap:12px;flex-wrap:wrap;margin-bottom:16px}
 .fd-journey-more{margin-top:16px;border-top:1px solid var(--border);padding-top:16px}
 .fd-journey-more-label{font:700 12px/1 'Libre Franklin',system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
-.fd-btn-keep-going{display:inline-flex;align-items:center;justify-content:center;height:52px;padding:0 28px;border:0;border-radius:8px;font:700 16px 'Libre Franklin',system-ui,sans-serif;background:var(--signal);color:var(--bg);cursor:pointer;white-space:nowrap}
+.fd-btn-keep-going{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:12px 28px;border:0;border-radius:8px;font:700 16px 'Libre Franklin',system-ui,sans-serif;background:var(--signal);color:var(--bg);cursor:pointer;white-space:normal;text-align:center}
 .fd-btn-keep-going:hover{opacity:.88}
 .fd-btn-keep-going:focus-visible{outline:2px solid var(--signal);outline-offset:3px}
 .fd-btn-ghost{all:unset;cursor:pointer;height:44px;padding:0 16px;border-radius:8px;border:1px solid var(--border);font:500 13px 'Libre Franklin',system-ui,sans-serif;color:var(--muted);display:inline-flex;align-items:center;box-sizing:border-box;white-space:nowrap}

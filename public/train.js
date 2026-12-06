@@ -1119,7 +1119,7 @@ function renderJourneyNextDep() {
   if (wrap) wrap.hidden = false;
 
   if (jStep < 3) {
-    el.innerHTML = '<button class="btn-primary" id="j-keep-going">Keep going →</button>';
+    el.innerHTML = '<button class="btn-primary" id="j-keep-going" style="white-space:normal;min-height:44px;padding:12px 24px;text-align:center">I don\'t know. I\'m curious to learn more</button>';
     const btn = $('j-keep-going');
     if (btn) btn.onclick = () => {
       jStep++;

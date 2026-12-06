@@ -1,6 +1,7 @@
 import Script from 'next/script';
 import { getLibrary, getNotionBooks, getJourneys } from '../lib/notion';
 import HeroScene from '../components/HeroScene';
+import HeroLine from '../components/HeroLine';
 import { copy } from '../data/copy';
 import threadQuestions from '../data/thread-questions.json';
 import siteData from '../data/site.json';
@@ -305,7 +306,7 @@ export default async function FrontDoor() {
             </div>
             <div className="welcome-text">
               <p className="welcome-eyebrow">{copy.welcome.eyebrow}</p>
-              <h1 id="welcome-h1" className="welcome-h1">{copy.welcome.headline}</h1>
+              <HeroLine id="welcome-h1" className="welcome-h1" />
               <p className="welcome-body">{copy.welcome.body}</p>
               <p className="welcome-signoff">{copy.welcome.signoffText}<em>{copy.welcome.signoffName}</em></p>
               <div className="welcome-box">
@@ -351,11 +352,7 @@ export default async function FrontDoor() {
       <section className="fd-hero band">
         {/* Left column */}
         <div className="fd-hero-left">
-          <h1 className="fd-h1">
-            {copy.welcome.headline.slice(0, copy.welcome.headline.indexOf('stories'))}
-            <span className="fd-phrase-accent">stories</span>
-            {copy.welcome.headline.slice(copy.welcome.headline.indexOf('stories') + 'stories'.length)}
-          </h1>
+          <HeroLine className="fd-h1" />
           <p className="fd-subline">Engineer and writer. I&apos;m curious how things work, and why they go wrong.</p>
 
           <div className="fd-hero-actions">
@@ -427,7 +424,7 @@ export default async function FrontDoor() {
             <div id="journey-stops"></div>
             <div className="fd-exp-actions">
               <button id="journey-keep-going" className="fd-btn-keep-going" type="button">
-                Keep going
+                I don&apos;t know. I&apos;m curious to learn more
               </button>
               <button id="journey-another" className="fd-wcard-another" type="button">
                 Another question ↻

@@ -416,7 +416,7 @@
       + '<p class="fd-journey-after">' + esc(j.after) + '</p>'
       + '<p class="fd-journey-qfy"><strong>' + esc(j.questionForYou) + '</strong></p>'
       + '<div class="fd-journey-closing-actions">'
-      + '<a href="/train" class="fd-btn-outlined">Hop on this train of thought</a>'
+      + '<a href="/train?j=' + esc(j.slug) + '" class="fd-btn-outlined">Hop on this train of thought</a>'
       + '<a href="/work" class="fd-btn-outlined">Disagree? Good. Let\'s talk</a>'
       + '</div>'
       + more
