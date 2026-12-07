@@ -1,7 +1,9 @@
 {
 const D = JSON.parse(document.getElementById('train-data').textContent);
 const { stories, towns, questions } = D;
-const journeys = D.journeys || [];
+const journeys         = D.journeys         || [];
+const journeyQuestions = D.journeyQuestions || [];
+const trainCopy        = D.trainCopy        || {};
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmtWc = wc => wc ? wc.toLocaleString() + ' words' + (wc >= 100 ? ' · ~' + Math.round(wc/238) + ' min' : '') : '';
@@ -974,17 +976,18 @@ function stopJourneyDepartureLoop() {
   if (jDepartTimer) { clearTimeout(jDepartTimer); jDepartTimer = null; }
 }
 
-function boardJourney(j) {
+function boardJourney(j, keepCarriage) {
   if (!j) return;
   mode = 'journey';
   curJourney = j;
   jStep = 0;
-  jCarriage = [];
+  if (!keepCarriage) jCarriage = [];
   const rideEl = $('train-ride');
   if (rideEl) rideEl.classList.add('journey-mode');
   showRide();
   stopDepartureLoop();
   stopJourneyDepartureLoop();
+  history.replaceState({}, '', '/train?j=' + j.slug);
   renderJourneyAll();
 }
 
@@ -999,18 +1002,19 @@ function renderJourneyAll() {
 // ── Journey route strip ──
 
 function renderJourneyRoute() {
-  const bar = $('route-bar');
-  const lbl = $('route-label');
+  const bar       = $('route-bar');
+  const lbl       = $('route-label');
+  const curNameEl = $('j-cur-stop-name');
   if (!bar || !curJourney) return;
   const j = curJourney;
-  const q = j.question.length > 20 ? j.question.slice(0, 18) + '…' : j.question;
   const steps = [
-    { label: q,          full: j.question },
-    { label: j.trapName, full: j.trapName },
-    { label: j.keyName,  full: j.keyName  },
-    { label: 'Done',     full: 'End of journey' },
+    { full: j.question },
+    { full: j.trapName },
+    { full: j.keyName  },
+    { full: 'End of the line' },
   ];
   if (lbl) lbl.textContent = 'Your journey · ' + (jStep + 1) + ' of ' + steps.length;
+  if (curNameEl) curNameEl.textContent = steps[jStep].full;
   const shareBtn = $('share-ride');
   if (shareBtn) shareBtn.hidden = jStep < 3;
 
@@ -1025,7 +1029,6 @@ function renderJourneyRoute() {
       '<div class="' + cls + '">'
       + '<button class="rd-dot" aria-label="' + esc(isCur ? 'Current: ' + step.full : isPast ? 'Back to: ' + step.full : step.full) + '"'
       + (isCur || isFuture ? ' disabled' : '') + '></button>'
-      + '<span class="rd-name">' + esc(step.label) + '</span>'
       + '</div>'
     );
   });
@@ -1113,16 +1116,19 @@ function renderJourneyStop() {
         + '</div>';
     }
   } else {
+    const randomJ   = pickRandom(journeys.filter(jj => jj.slug !== j.slug));
+    const rideHref  = randomJ ? '/train?j=' + randomJ.slug : '/train';
+    const rideLabel = trainCopy.rideAnotherLine   || 'Ride another line';
+    const talkLabel = trainCopy.startConversation || 'Start a conversation';
     const more = j.morePieces && j.morePieces.length
       ? '<div class="fd-journey-more"><p class="fd-journey-more-label">MORE ON THIS</p>' + jPiecesHtml(j.morePieces) + '</div>'
       : '';
     html = '<div class="stop-card">'
-      + '<div class="stop-card-hd"><span class="stop-town">End of the line</span></div>'
       + '<p class="stop-desc">' + esc(j.after) + '</p>'
       + '<p class="j-qfy"><strong>' + esc(j.questionForYou) + '</strong></p>'
       + '<div class="fd-journey-closing-actions">'
-      + '<a href="/library" class="btn-sec">Explore the library</a>'
-      + '<a href="/work" class="btn-sec">Disagree? Good. Let\'s talk</a>'
+      + '<a href="' + rideHref + '" class="btn-sec">' + esc(rideLabel) + '</a>'
+      + '<a href="/work" class="btn-sec">' + esc(talkLabel) + '</a>'
       + '</div>'
       + more
       + '</div>';
@@ -1146,53 +1152,77 @@ function renderJourneyStop() {
 
 // ── Journey next departures ──
 
+function getChangeTrainJourneys(n) {
+  const curPieces = jStep === 1 ? (curJourney.trapPieces || [])
+                  : jStep === 2 ? (curJourney.keyPieces  || [])
+                  : [];
+  const curUrls = new Set(curPieces.map(p => p.url).filter(Boolean));
+  const others  = journeys.filter(j => j.slug !== curJourney.slug);
+  const scored  = others.map(j => {
+    const jAll   = [...(j.trapPieces || []), ...(j.keyPieces || [])];
+    const shared = curUrls.size > 0 ? jAll.filter(p => p.url && curUrls.has(p.url)).length : 0;
+    return { j, shared };
+  });
+  scored.sort((a, b) => b.shared - a.shared);
+  const picked = [];
+  for (const { j } of scored) {
+    if (picked.length >= n) break;
+    picked.push(j);
+  }
+  return picked;
+}
+
 function renderJourneyNextDep() {
   const el   = $('next-departures');
   const wrap = $('next-dep-wrap');
   const ow   = $('out-window');
   if (ow) ow.innerHTML = '';
   if (!el) return;
+
+  if (jStep === 3) {
+    el.innerHTML = '';
+    if (wrap) wrap.hidden = true;
+    return;
+  }
+
   if (wrap) wrap.hidden = false;
 
-  if (jStep === 0) {
-    if (wrap) wrap.hidden = false;
-    el.innerHTML = '<button class="btn-primary" id="j-keep-going" style="white-space:normal;min-height:44px;padding:12px 24px;text-align:center">I don\'t know. I\'m curious to learn more</button>';
-    const btn = $('j-keep-going');
-    if (btn) btn.onclick = () => {
+  const j         = curJourney;
+  const firstLabel = jStep === 0
+    ? (trainCopy.allAboard      || 'All aboard')
+    : (trainCopy.stayOnThisLine || 'Stay on this line');
+  const firstQ    = jStep === 0 ? j.question
+                  : jStep === 1 ? (j.problemQuestion || j.question)
+                  :                (j.fixQuestion    || j.question);
+  const ctLabel   = trainCopy.changeTrains || 'Change trains';
+  const changeJs  = getChangeTrainJourneys(2);
+
+  el.innerHTML =
+    '<button class="j-dep-ticket">'
+    + '<span class="j-dep-label">' + esc(firstLabel) + '</span>'
+    + '<span class="j-dep-q">' + esc(firstQ) + '</span>'
+    + '</button>'
+    + changeJs.map(cj =>
+      '<button class="j-dep-ticket" data-slug="' + esc(cj.slug) + '">'
+      + '<span class="j-dep-label">' + esc(ctLabel) + '</span>'
+      + '<span class="j-dep-q">' + esc(cj.question) + '</span>'
+      + '</button>'
+    ).join('');
+
+  const tickets = el.querySelectorAll('.j-dep-ticket');
+  if (tickets[0]) {
+    tickets[0].onclick = () => {
       jStep++;
       renderJourneyAll();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
-  } else if (jStep === 1 || jStep === 2) {
-    const j = curJourney;
-    const hasInStopQ = jStep === 1 ? (j.problemText || j.problemQuestion) : (j.fixText || j.fixQuestion);
-    if (hasInStopQ) {
-      el.innerHTML = '';
-      if (wrap) wrap.hidden = true;
-    } else {
-      if (wrap) wrap.hidden = false;
-      el.innerHTML = '<button class="btn-primary" id="j-keep-going" style="white-space:normal;min-height:44px;padding:12px 24px;text-align:center">I don\'t know. I\'m curious to learn more</button>';
-      const btn = $('j-keep-going');
-      if (btn) btn.onclick = () => {
-        jStep++;
-        renderJourneyAll();
-        window.scrollTo({ top: 0, behavior: 'smooth' });
-      };
-    }
-  } else {
-    const others = journeys.filter(j => j.slug !== curJourney.slug).slice(0, 3);
-    el.innerHTML = others.map(j => {
-      const title = j.question.length > 28 ? j.question.slice(0, 26) + '…' : j.question;
-      return '<button class="nd-card" data-slug="' + esc(j.slug) + '">'
-        + '<span class="nd-title">' + esc(title) + '</span>'
-        + '<span class="nd-town">Another question</span>'
-        + '</button>';
-    }).join('');
-    el.querySelectorAll('.nd-card').forEach(card => {
-      const j = journeys.find(j => j.slug === card.dataset.slug);
-      if (j) card.onclick = () => boardJourney(j);
-    });
   }
+  tickets.forEach((btn, i) => {
+    if (i === 0) return;
+    const slug    = btn.dataset.slug;
+    const targetJ = journeys.find(jj => jj.slug === slug);
+    if (targetJ) btn.onclick = () => boardJourney(targetJ, true);
+  });
 }
 
 // ── Journey carriage ──
@@ -1221,24 +1251,35 @@ function updateJourneyCarriagePanel() {
       + '<button class="cp-rm" data-url="' + esc(p.url) + '" aria-label="Remove ' + esc(p.title) + '">×</button>'
       + '</div>';
   }).join('');
+  const combineSection = count >= 2
+    ? '<button class="btn-combine" id="j-panel-combine">Combine</button>'
+    : count === 1
+    ? '<p class="cp-empty" style="margin-top:8px">Pick up one more piece to combine.</p>'
+    : '';
   panel.innerHTML =
     '<div class="cp-hd"><span class="cp-title">Your carriage</span><span class="cp-seats">' + count + ' of 3 seats</span></div>'
     + (count === 0 ? '<p class="cp-empty">Pick up pieces as you read. Up to 3 travel with you.</p>' : '')
     + (count > 0 ? '<div class="cp-items">' + itemsHtml + '</div>' : '')
+    + combineSection
     + '<button class="btn-copy-ride" id="copy-ride">Copy link to this journey</button>';
   panel.querySelectorAll('.cp-rm').forEach(btn => {
     const p = jCarriage.find(c => c.url === btn.dataset.url);
     if (p) btn.onclick = () => toggleJCarriage(p);
   });
+  const jCombineBtn = $('j-panel-combine');
+  if (jCombineBtn) jCombineBtn.onclick = () => renderJourneyCombine();
 }
 
 function updateJourneyCarriageBar() {
-  const bar      = $('carriage-bar');
-  const chips    = $('cb-chips');
+  const bar        = $('carriage-bar');
+  const chips      = $('cb-chips');
   const combineBtn = $('cb-combine');
   if (!bar || !chips) return;
   bar.hidden = jCarriage.length === 0;
-  if (combineBtn) combineBtn.hidden = true;
+  if (combineBtn) {
+    combineBtn.hidden = jCarriage.length < 2;
+    if (jCarriage.length >= 2) combineBtn.onclick = () => renderJourneyCombine();
+  }
   chips.innerHTML = jCarriage.map(p => {
     const title = p.title.length > 24 ? p.title.slice(0, 22) + '…' : p.title;
     return '<button class="cb-chip" data-url="' + esc(p.url) + '" aria-label="Remove ' + esc(p.title) + ' from carriage">'
@@ -1248,6 +1289,33 @@ function updateJourneyCarriageBar() {
     const p = jCarriage.find(c => c.url === chip.dataset.url);
     if (p) chip.onclick = () => toggleJCarriage(p);
   });
+}
+
+// ── Journey combine sheet ──
+
+function renderJourneyCombine() {
+  const sheet = $('combine-sheet'), inner = $('combine-inner');
+  if (!sheet || !inner || jCarriage.length < 2) return;
+  const q    = journeyQuestions.length ? pickRandom(journeyQuestions).text : 'What connects these two pieces?';
+  const qHtml = q.replace(/\?$/, '<span class="q-signal">?</span>');
+  inner.innerHTML =
+    '<div class="combine-hd">'
+    + '<span>Combine</span>'
+    + '<button class="btn-ghost" id="close-combine" style="padding:4px 10px;min-height:0">Done</button>'
+    + '</div>'
+    + '<div class="combine-pair">'
+    + '<div class="combine-piece"><span class="cp-town">' + esc(jCarriage[0].type) + '</span><strong>' + esc(jCarriage[0].title) + '</strong></div>'
+    + '<span class="combine-amp">+</span>'
+    + '<div class="combine-piece"><span class="cp-town">' + esc(jCarriage[1].type) + '</span><strong>' + esc(jCarriage[1].title) + '</strong></div>'
+    + '</div>'
+    + '<p class="combine-q">' + qHtml + '</p>'
+    + '<div style="margin-top:16px">'
+    + '<button class="btn-sec" id="j-share-combine">Share ride</button>'
+    + '</div>';
+  sheet.hidden = false;
+  $('close-combine').onclick = () => { sheet.hidden = true; };
+  $('j-share-combine').onclick = () => openShareSheet($('j-share-combine'));
+  sheet.onclick = e => { if (e.target === sheet) sheet.hidden = true; };
 }
 
 // ── Journey departures board ──

@@ -2,6 +2,8 @@ import Script from 'next/script';
 import { getLibrary, getJourneys } from '../../lib/notion';
 import { classifyTowns, TOWNS } from '../../lib/towns';
 import questions from '../../data/questions-train.json';
+import journeyQs from '../../data/questions.json';
+import { copy } from '../../data/copy';
 
 export const revalidate = 3600;
 
@@ -138,7 +140,9 @@ export default async function TrainPage() {
     questions: Object.fromEntries(
       Object.entries(questions).filter(([k]) => !k.startsWith('_'))
     ),
-    journeys: enrichedJourneys.length >= 3 ? enrichedJourneys : [],
+    journeys:         enrichedJourneys.length >= 3 ? enrichedJourneys : [],
+    journeyQuestions: journeyQs,
+    trainCopy:        copy.train,
   };
   const json = JSON.stringify(trainData).replace(/</g, '\\u003c');
 
@@ -204,6 +208,7 @@ export default async function TrainPage() {
               </button>
             </div>
             <div className="route-strip" id="route-bar" role="navigation" aria-label="Route stops" />
+            <p id="j-cur-stop-name" className="j-cur-stop-name" aria-live="polite"></p>
           </div>
 
           <div className="ride-layout">

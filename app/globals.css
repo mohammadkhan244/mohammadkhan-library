@@ -974,6 +974,19 @@ body:has([data-nook]){background:#0d1829}
 .fd-journey-stop-where{margin-top:4px}
 .fd-journey-stop-where-label{font:700 11px/1 'Libre Franklin',system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
 
+/* ── Journey progress bar: current-stop name ── */
+.j-cur-stop-name{display:none;margin:8px 0 0;font:600 13px/1.4 'Libre Franklin',system-ui,sans-serif;color:var(--accent);white-space:normal;word-break:break-word}
+.journey-mode .j-cur-stop-name{display:block}
+/* ── Journey departure tickets ── */
+.journey-mode .next-departures{flex-direction:column;border:none;border-radius:0;overflow:visible}
+.j-dep-ticket{all:unset;display:block;width:100%;box-sizing:border-box;padding:14px 16px;border:1px solid var(--border);border-top:0;background:var(--bg);cursor:pointer;text-align:left}
+.j-dep-ticket:first-child{border-top:1px solid var(--border);border-radius:8px 8px 0 0}
+.j-dep-ticket:last-child{border-radius:0 0 8px 8px}
+.j-dep-ticket:hover{background:color-mix(in srgb,var(--accent) 6%,var(--bg))}
+.j-dep-ticket:focus-visible{outline:2px solid var(--signal);outline-offset:-2px}
+.j-dep-label{display:block;font:600 11px/1 'Libre Franklin',system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--accent);margin:0 0 5px}
+.j-dep-q{display:block;font:500 15px/1.4 'Libre Franklin',system-ui,sans-serif;color:var(--text);white-space:normal}
+
 /* ── Footer ── */
 .fd-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px;padding-top:clamp(20px,3vw,32px);padding-bottom:clamp(20px,3vw,32px);border-top:1px solid var(--border)}
 .fd-footer-byline{width:100%;font:13px/1.5 'Libre Franklin',system-ui,sans-serif;color:var(--muted);margin:4px 0 0;border-top:1px solid var(--border);padding-top:10px}

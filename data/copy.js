@@ -15,6 +15,14 @@ export const copy = {
   notFound:       "This train ain't stopping here.",
   footer:         'Made by one person, a lot of bad ideas, and several wrong turns.',
 
+  train: {
+    allAboard:         'All aboard',
+    stayOnThisLine:    'Stay on this line',
+    changeTrains:      'Change trains',
+    rideAnotherLine:   'Ride another line',
+    startConversation: 'Start a conversation',
+  },
+
   // "A few ways in" rows
   trainSentence:    "Pick an idea and ride through three of my pieces. At the end, you get one question only that trip could ask.",
   trainPill:        "Take a ride →",
