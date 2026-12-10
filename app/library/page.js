@@ -134,7 +134,7 @@ export default async function LibraryPage() {
           <a href="/nook">Nook</a>
           <a href="#tools">Tools</a>
           <a href="#projects">Projects</a>
-          <a href="#bookshelf">Bookshelf</a>
+          <a href="#bookshelf">Books I&apos;ve read</a>
         </div>
       </nav>
 

@@ -33,6 +33,45 @@ function normalizeTitle(t) {
     .trim();
 }
 
+// ── Subscribe pill ────────────────────────────────────────────
+
+function SubscribePill({ newsletterUrl, subscribers, labelId }) {
+  if (!newsletterUrl) return null;
+  return (
+    <div className="subscribe-pill-wrap">
+      <form
+        className="subscribe-pill"
+        action={`${newsletterUrl}/api/v1/free?nojs=true`}
+        method="post"
+        target="_blank"
+        rel="noopener"
+      >
+        <input type="hidden" name="first_url" value={`${newsletterUrl}/`} />
+        <input type="hidden" name="source" value="subscribe-page" />
+        <label htmlFor={labelId} className="sr-only">Your email address</label>
+        <input
+          id={labelId}
+          type="email"
+          name="email"
+          required
+          autoComplete="email"
+          placeholder="Your email address"
+          className="sub-email"
+        />
+        <button type="submit" className="sub-btn">
+          Subscribe
+          <span className="sr-only"> (opens in a new tab)</span>
+        </button>
+      </form>
+      {subscribers != null && (
+        <p className="sub-count">
+          {subscribers} readers get new stories and essays by email.
+        </p>
+      )}
+    </div>
+  );
+}
+
 // ── SVG tiles for "A few ways in" ─────────────────────────────
 
 function TrainTile() {
@@ -313,11 +352,15 @@ export default async function FrontDoor() {
               <HeroLine id="welcome-h1" className="welcome-h1" />
               <p className="welcome-body">{copy.welcome.body}</p>
               <p className="welcome-signoff">{copy.welcome.signoffText}<em>{copy.welcome.signoffName}</em></p>
-              <div className="welcome-box">
+              <div className="welcome-cta-row">
                 <button id="welcome-start" type="button" className="welcome-btn-cta">{copy.startWandering}</button>
-                <span className="welcome-count">{copy.subscribers.replace('{n}', siteData.subscribers)}</span>
+                <a id="welcome-skip" href="/library" className="welcome-skip">{copy.skipTour}</a>
               </div>
-              <a id="welcome-skip" href="/library" className="welcome-skip">{copy.skipTour}</a>
+              <SubscribePill
+                newsletterUrl={siteData.newsletterUrl}
+                subscribers={siteData.subscribers}
+                labelId="sub-email-overlay"
+              />
             </div>
           </div>
         </div>
@@ -363,6 +406,11 @@ export default async function FrontDoor() {
             <a href="#wander" className="fd-btn-primary">{copy.startWandering} →</a>
             <a href="/work"   className="fd-btn-outlined">Work with me →</a>
           </div>
+          <SubscribePill
+            newsletterUrl={siteData.newsletterUrl}
+            subscribers={siteData.subscribers}
+            labelId="sub-email-hero"
+          />
         </div>
 
         {/* Right column — SVG scene */}

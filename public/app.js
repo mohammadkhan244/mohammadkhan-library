@@ -210,34 +210,53 @@ const SPINE_TEXT_COLOR = {
   'var(--spine-post)':        'var(--call-label-text)', // buff orange:  7.7:1 dark wins
 };
 
-// canvas measureText for exact vertical text fitting.
-// In writing-mode:vertical-rl, each Latin char's height in the column ≈ its horizontal advance.
+// Canvas-based spine sizing: always 14px min, widens spine for long titles, never shrinks.
+// In writing-mode:vertical-rl each char's height ≈ its advance width at the given font size.
 let _spineCanvas;
-function fitSpineText(title, baseH) {
+function spineDims(title, baseH) {
   if (!_spineCanvas) _spineCanvas = document.createElement('canvas');
   const ctx = _spineCanvas.getContext('2d');
-  const avail = baseH - 22; // minus padding + call-num-tag
-  for (let fs = 13; fs >= 7; fs--) {
-    ctx.font = `600 ${fs}px Lato, sans-serif`;
-    const totalH = [...title].reduce((sum, ch) => sum + ctx.measureText(ch).width, 0) * 1.05;
-    if (totalH <= avail) return { fs, h: baseH };
+  const h = Math.min(300, baseH);
+  const avail = h - 24; // minus call-num-tag + vertical padding
+
+  // Split "Main: Subtitle" into two parts with different sizes
+  const ci = title.indexOf(': ');
+  const main = ci > 0 ? title.slice(0, ci) : title;
+  const sub  = ci > 0 ? title.slice(ci + 2) : '';
+  const mainFs = ci > 0 ? 15 : 14;
+  const mainFw = ci > 0 ? 700 : 600;
+
+  ctx.font = `${mainFw} ${mainFs}px 'Libre Franklin', sans-serif`;
+  let totalH = [...main].reduce((s, c) => s + ctx.measureText(c).width, 0) * 1.2;
+  if (sub) {
+    ctx.font = `400 13px 'Libre Franklin', sans-serif`;
+    totalH += 13 * 1.5; // inter-segment gap
+    totalH += [...sub].reduce((s, c) => s + ctx.measureText(c).width, 0) * 1.2;
   }
-  // 7px doesn't fit — extend spine height to accommodate
-  ctx.font = '600 7px Lato, sans-serif';
-  const totalH7 = [...title].reduce((sum, ch) => sum + ctx.measureText(ch).width, 0) * 1.05;
-  return { fs: 7, h: Math.ceil(totalH7) + 22 };
+
+  // Each column is mainFs px wide; add 8px total side padding
+  const colW = Math.max(mainFs, sub ? 13 : 0);
+  const cols = Math.ceil(totalH / avail);
+  const w = Math.max(44, Math.min(88, cols * (colW + 2) + 8));
+  return { w, h };
 }
 
 /* ── shelf / stacks rendering ── */
+function spineTitle(title, fg) {
+  const ci = title.indexOf(': ');
+  if (ci > 0) {
+    return `<span style="font-size:15px;font-weight:700;color:${fg}">${esc(title.slice(0, ci))}</span><span style="font-size:13px;font-weight:400;color:${fg}"> ${esc(title.slice(ci + 2))}</span>`;
+  }
+  return `<span style="font-size:14px;font-weight:600;color:${fg}">${esc(title)}</span>`;
+}
+
 function spineEl(s, idx) {
-  const wc = s.wc || 100;
-  const w = Math.max(30, Math.round(20 + Math.sqrt(wc) * 0.5));
   const baseH = 150 + (idx % 3) * 8;
-  const { fs, h } = fitSpineText(s.t, baseH);
+  const { w, h } = spineDims(s.t, baseH);
   const bg = FC[s.f] || 'var(--accent)';
   const fg = SPINE_TEXT_COLOR[bg] || 'var(--call-label-bg)';
   const prefix = s.dewey || 'FIC';
-  return `<button class="spine" data-id="${s.id}" style="width:${w}px;height:${h}px;background:${bg}" title="${esc(s.t)}"><span class="spine-title" style="font-size:${fs}px;color:${fg}">${esc(s.t)}</span><span class="call-num-tag">${esc(prefix)}<br>KHA<br>${esc(s.w||'—')}</span></button>`;
+  return `<button class="spine" data-id="${s.id}" style="width:${w}px;height:${h}px;background:${bg}" title="${esc(s.t)}"><span class="spine-title">${spineTitle(s.t, fg)}</span><span class="call-num-tag">${esc(prefix)}<br>KHA<br>${esc(s.w||'—')}</span></button>`;
 }
 
 function renderShelfView(r) {
@@ -265,11 +284,10 @@ function bookColor(b) {
   return BOOK_PALETTE[Math.abs(h)];
 }
 function bookSpineEl(b) {
-  const w = Math.max(30, Math.round(20 + (b.rating || 2.5) * 4));
+  const { w, h } = spineDims(b.title, 180);
   const bg = bookColor(b);
   const fg = SPINE_TEXT_COLOR[bg] || 'var(--call-label-bg)';
-  const { fs, h } = fitSpineText(b.title, 180);
-  return `<button class="spine" data-bid="${b.id}" style="width:${w}px;height:${h}px;background:${bg}" title="${esc(b.title)}"><span class="spine-title" style="font-size:${fs}px;color:${fg}">${esc(b.title)}</span>${b.rating ? `<span class="call-num-tag" style="color:${fg}">${'★'.repeat(Math.round(b.rating))}</span>` : ''}</button>`;
+  return `<button class="spine" data-bid="${b.id}" style="width:${w}px;height:${h}px;background:${bg}" title="${esc(b.title)}"><span class="spine-title">${spineTitle(b.title, fg)}</span>${b.rating ? `<span class="call-num-tag" style="color:${fg}">${'★'.repeat(Math.round(b.rating))}</span>` : ''}</button>`;
 }
 
 function renderBookSpines(r) {
@@ -287,10 +305,10 @@ function renderBookSpines(r) {
 
 function postSpineEl(p, idx) {
   const baseH = 150 + (idx % 3) * 8;
-  const { fs, h } = fitSpineText(p.t, baseH);
+  const { w, h } = spineDims(p.t, baseH);
   const bg = 'var(--spine-post)';
   const fg = SPINE_TEXT_COLOR[bg] || 'var(--call-label-text)';
-  return `<button class="spine" data-pid="${p.id}" style="width:30px;height:${h}px;background:${bg}" title="${esc(p.t)}"><span class="spine-title" style="font-size:${fs}px;color:${fg}">${esc(p.t)}</span><span class="call-num-tag">${esc(p.dewey||'650')}<br>KHA<br>${esc(p.yr||'—')}</span></button>`;
+  return `<button class="spine" data-pid="${p.id}" style="width:${w}px;height:${h}px;background:${bg}" title="${esc(p.t)}"><span class="spine-title">${spineTitle(p.t, fg)}</span><span class="call-num-tag">${esc(p.dewey||'650')}<br>KHA<br>${esc(p.yr||'—')}</span></button>`;
 }
 
 function renderNewsletterShelfView(r) {
