@@ -65,6 +65,7 @@ export default async function LibraryPage() {
           <a href="/train">Train</a>
           <a href="/library" aria-current="page">Library</a>
           <a href="/lab">Lab</a>
+          <a href="/nook">Nook</a>
         </nav>
         <button id="theme-toggle" aria-label="Switch theme" className="train-theme-btn">
           <svg id="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
@@ -130,10 +131,6 @@ export default async function LibraryPage() {
         <div className="in">
           <a href="#writing">Newsletter</a>
           <a href="#stories">Stacks</a>
-          <a href="/train">Train of thought</a>
-          <a href="/nook">Nook</a>
-          <a href="#tools">Tools</a>
-          <a href="#projects">Projects</a>
           <a href="#bookshelf">Bookshelf</a>
         </div>
       </nav>
@@ -178,7 +175,11 @@ export default async function LibraryPage() {
         <a href="/train">Train</a>
         <a href="/library" aria-current="page">Library</a>
         <a href="/lab">Lab</a>
+        <a href="/nook">Nook</a>
       </nav>
+
+      {/* Redirect old Library tab links that now live elsewhere */}
+      <script dangerouslySetInnerHTML={{ __html: `(function(){var h=decodeURIComponent(location.hash.slice(1));var sp=new URLSearchParams(location.search);var t=sp.get('tab')||h;if(t==='projects'){location.replace('/lab#projects');}else if(t==='tools'){location.replace('/lab#tools');}else if(t==='nook'){location.replace('/nook');}else if(t==='train'){location.replace('/train');}})();` }} />
 
       <script id="data" type="application/json" dangerouslySetInnerHTML={{ __html: json }} />
       <Script src="/app.js" strategy="afterInteractive" />

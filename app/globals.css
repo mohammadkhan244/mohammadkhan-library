@@ -520,6 +520,12 @@ body:has([data-nook]){background:#0d1829}
 .nook-home-sub{font:13px 'Libre Franklin',system-ui,sans-serif;color:#b5b1d8}
 .nook-timer-display{flex:1;font:600 13px/1 'Libre Franklin',monospace;letter-spacing:.06em;font-variant-numeric:tabular-nums;color:#fdc57e;text-align:center}
 .nook-chrome-right{display:flex;gap:8px;align-items:center;margin-left:auto}
+/* Nav links inside nook chrome — Violet Night palette */
+.nook-nav{display:flex;align-items:center;gap:4px;flex:1;justify-content:center}
+.nook-nav a{font:500 14px 'Libre Franklin',system-ui,sans-serif;color:#66629c;text-decoration:none;padding:0 10px;min-height:44px;display:flex;align-items:center;border-bottom:2px solid transparent;white-space:nowrap}
+.nook-nav a:hover{color:#f5ecc2}
+.nook-nav a[aria-current=page]{color:#b5b1d8;border-bottom-color:#b5b1d8}
+@media(max-width:700px){.nook-nav{display:none}}
 .nook-theme-btn{all:unset;cursor:pointer;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:6px;border:1px solid #40456a;color:#b5b1d8;flex-shrink:0;position:relative}
 .nook-theme-btn::after{content:'';position:absolute;inset:-6px}
 .nook-theme-btn:hover{color:#f5ecc2;border-color:#b5b1d8}
@@ -1064,27 +1070,12 @@ body:has([data-nook]){background:#0d1829}
 .lb-header{margin-bottom:56px;max-width:62ch}
 .lb-h1{font:800 56px/1.05 'Libre Franklin',system-ui,sans-serif;margin:0 0 16px;text-wrap:balance}
 .lb-sub{font:19px/1.55 'Libre Franklin',system-ui,sans-serif;color:var(--muted);margin:0}
-.lb-grid{display:grid;grid-template-columns:repeat(3,1fr);gap:24px}
-.lb-card{border:1px solid var(--border);border-radius:8px;overflow:hidden;display:flex;flex-direction:column}
-.lb-card-art{height:clamp(170px,16vw,230px);background:var(--heat-0);padding:12px;display:flex;align-items:center;justify-content:center;flex-shrink:0}
-.lb-card-img{max-width:100%;max-height:100%;object-fit:contain;width:auto;height:auto;border-radius:4px;display:block}
-.lb-card-body{padding:20px;display:flex;flex-direction:column;gap:10px;flex:1}
-.lb-card-stage{font:700 11px/1 'Libre Franklin',system-ui,sans-serif;letter-spacing:.1em}
-.lb-card-stage--live{color:var(--accent)}
-.lb-card-stage--cooking{color:var(--muted)}
-.lb-card-title{font:700 18px/1.2 'Libre Franklin',system-ui,sans-serif;margin:0;color:var(--text)}
-.lb-card-line{font:15px/1.5 'Libre Franklin',system-ui,sans-serif;color:var(--muted);margin:0}
-.lb-card-pill{display:inline-flex;align-items:center;min-height:44px;padding:0 20px;border-radius:999px;border:1px solid var(--border);font:500 14px 'Libre Franklin',system-ui,sans-serif;color:var(--text);text-decoration:none;white-space:nowrap;align-self:flex-start;margin-top:auto;box-sizing:border-box}
-.lb-card-pill:hover{border-color:var(--accent);color:var(--accent)}
-.lb-card-pill:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
 @media(max-width:900px){
   .lb-page{padding:48px 40px}
-  .lb-grid{grid-template-columns:repeat(2,1fr)}
 }
 @media(max-width:480px){
   .lb-page{padding:40px 20px calc(52px + env(safe-area-inset-bottom, 0px) + 20px)}
   .lb-h1{font-size:40px}
-  .lb-grid{grid-template-columns:1fr;gap:20px}
 }
 
 /* ── filter chip rows (Lab + Library) ── */
@@ -1118,19 +1109,6 @@ body:has([data-nook]){background:#0d1829}
 .active-chip:hover{opacity:.85}
 .active-chip:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
 
-/* ── Lab projects section ── */
-.lb-projects{margin-top:64px;padding-top:48px;border-top:1px solid var(--border)}
-.lb-projects-h2{font:700 clamp(22px,3vw,30px)/1.1 'Libre Franklin',system-ui,sans-serif;margin:0 0 24px}
-.lb-proj-grid{display:grid;grid-template-columns:repeat(auto-fill,minmax(260px,1fr));gap:16px}
-.lb-proj-card{border:1px solid var(--border);border-radius:8px;padding:20px;display:flex;flex-direction:column;gap:8px}
-.lb-proj-cat{font:700 11px/1 'Libre Franklin',system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--muted)}
-.lb-proj-title{font:700 17px/1.25 'Libre Franklin',system-ui,sans-serif;margin:0;color:var(--text)}
-.lb-proj-when{font:13px 'Libre Franklin',system-ui,sans-serif;color:var(--muted);margin:0}
-.lb-proj-line{font:15px/1.5 'Libre Franklin',system-ui,sans-serif;color:var(--muted);margin:0}
-.lb-proj-links{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
-.lb-proj-pill{min-height:44px!important;padding:0 14px!important;font-size:13px!important;margin-top:0!important}
-@media(max-width:900px){.lb-proj-grid{grid-template-columns:repeat(2,1fr)}}
-@media(max-width:480px){.lb-proj-grid{grid-template-columns:1fr}}
 
 /* ── 404 not-found ── */
 .fd-not-found{min-height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;padding:clamp(40px,8vw,100px) max(5vw,24px);text-align:center;gap:24px}
