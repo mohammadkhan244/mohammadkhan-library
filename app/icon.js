@@ -52,8 +52,7 @@ export default async function Icon() {
             height: sq,
             borderRadius: 3,
             background: fill,
-            border: border ? `1px solid ${border}` : undefined,
-            boxSizing: 'border-box',
+            ...(border ? { border: `1px solid ${border}` } : {}),
           }}
         />
       </div>

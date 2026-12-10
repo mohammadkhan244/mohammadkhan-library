@@ -54,8 +54,7 @@ export default async function AppleIcon() {
             height: sq,
             borderRadius: innerR,
             background: fill,
-            border: border ? `1px solid ${border}` : undefined,
-            boxSizing: 'border-box',
+            ...(border ? { border: `1px solid ${border}` } : {}),
           }}
         />
       </div>

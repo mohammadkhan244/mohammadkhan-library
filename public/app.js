@@ -285,6 +285,41 @@ function renderBookSpines(r) {
   out.querySelectorAll('.spine[data-bid]').forEach(el => { el.onclick = () => openBookPanel(books.find(b => b.id === el.dataset.bid)); });
 }
 
+function postSpineEl(p, idx) {
+  const baseH = 150 + (idx % 3) * 8;
+  const { fs, h } = fitSpineText(p.t, baseH);
+  const bg = 'var(--spine-post)';
+  const fg = SPINE_TEXT_COLOR[bg] || 'var(--call-label-text)';
+  return `<button class="spine" data-pid="${p.id}" style="width:30px;height:${h}px;background:${bg}" title="${esc(p.t)}"><span class="spine-title" style="font-size:${fs}px;color:${fg}">${esc(p.t)}</span><span class="call-num-tag">${esc(p.dewey||'650')}<br>KHA<br>${esc(p.yr||'—')}</span></button>`;
+}
+
+function renderNewsletterShelfView(r) {
+  const out = $('out');
+  const byYear = {};
+  for (const p of r) { const yr = p.yr || 'Unknown'; (byYear[yr] ??= []).push(p); }
+  let idx = 0;
+  const shelves = Object.entries(byYear).sort((a, b) => b[0].localeCompare(a[0])).map(([yr, yp]) => {
+    const count = yp.length;
+    const stat = count + (count === 1 ? ' post' : ' posts');
+    const spines = yp.map(p => postSpineEl(p, idx++)).join('');
+    return `<div class="shelf-section"><div class="shelf-hd"><span class="shelf-name">${esc(yr)}</span><span class="shelf-stat">${esc(stat)}</span></div><div class="shelf-row">${spines}</div><div class="shelf-plank"></div></div>`;
+  }).join('');
+  out.innerHTML = shelves || '<p class="empty">No posts match the current filters.</p>';
+  out.querySelectorAll('.spine[data-pid]').forEach(el => { el.onclick = () => openPostPanel(posts.find(p => p.id === el.dataset.pid)); });
+}
+
+function openPostPanel(p) {
+  if (!p) return;
+  const panel = ensurePanel();
+  const cb = `${p.dewey || '650'} KHA ${p.yr || '—'}`;
+  panel.innerHTML = `<button class="spine-panel-close" aria-label="Close">×</button><span class="call-badge">${esc(cb)}</span><h2>${esc(p.t)}</h2><p class="meta">${fmtD(p.d)}</p><div class="spine-actions">${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">Read<span class="sr-only"> (opens in a new tab)</span></a>` : ''}<button class="copy-link-btn" data-u="${esc(location.href.split('#')[0])}#${p.id}">Copy link</button></div>`;
+  panel.removeAttribute('hidden');
+  document.querySelectorAll('.spine.pulled').forEach(el => el.classList.remove('pulled'));
+  const sp = document.querySelector(`.spine[data-pid="${p.id}"]`); if (sp) sp.classList.add('pulled');
+  panel.querySelector('.spine-panel-close').onclick = closeSpinePanel;
+  panel.querySelector('.copy-link-btn').onclick = async e => { try { await navigator.clipboard.writeText(e.currentTarget.dataset.u); toast('Link copied — send it to someone'); } catch(err) { toast(e.currentTarget.dataset.u); } };
+}
+
 function ensurePanel() {
   let p = $('spine-panel');
   if (!p) { p = document.createElement('div'); p.id = 'spine-panel'; p.className = 'spine-panel'; p.setAttribute('hidden', ''); document.body.appendChild(p); }
@@ -298,7 +333,7 @@ function openSpinePanel(s) {
   const cb = `${prefix} KHA ${s.w || '—'}`;
   const genres = (s.g || []).filter(g => g !== s.f);
   const wcLine = s.wc ? esc(s.f || '') + ' · ' + s.wc.toLocaleString() + ' words · ~' + Math.round(s.wc/238) + ' min read' : esc(s.f || '');
-  panel.innerHTML = `<button class="spine-panel-close" aria-label="Close">×</button><span class="call-badge">${esc(cb)}</span><h2>${esc(s.t)}</h2><p class="meta">${wcLine}</p>${s.aw ? `<p class="award-line">${esc(s.aw)}</p>` : ''}${genres.length ? `<p class="meta">${genres.map(g => `<span class="tag">${esc(g)}</span>`).join(' ')}</p>` : ''}<div class="spine-actions">${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener">Read</a>` : ''}<a href="${esc('/train?board=' + s.id)}">Board here</a><button class="copy-link-btn" data-u="${esc(location.href.split('#')[0])}#${s.id}">Copy link</button></div>`;
+  panel.innerHTML = `<button class="spine-panel-close" aria-label="Close">×</button><span class="call-badge">${esc(cb)}</span><h2>${esc(s.t)}</h2><p class="meta">${wcLine}</p>${s.aw ? `<p class="award-line">${esc(s.aw)}</p>` : ''}${genres.length ? `<p class="meta">${genres.map(g => `<span class="tag">${esc(g)}</span>`).join(' ')}</p>` : ''}<div class="spine-actions">${s.url ? `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">Read<span class="sr-only"> (opens in a new tab)</span></a>` : ''}<a href="${esc('/train?board=' + s.id)}">Board here</a><button class="copy-link-btn" data-u="${esc(location.href.split('#')[0])}#${s.id}">Copy link</button></div>`;
   panel.removeAttribute('hidden');
   document.querySelectorAll('.spine.pulled').forEach(el => el.classList.remove('pulled'));
   const sp = document.querySelector(`.spine[data-id="${s.id}"]`); if (sp) sp.classList.add('pulled');
@@ -321,7 +356,7 @@ function closeSpinePanel() {
   document.querySelectorAll('.spine.pulled').forEach(el => el.classList.remove('pulled'));
 }
 
-document.addEventListener('keydown', e => { if (e.key === 'Escape') closeSpinePanel(); });
+document.addEventListener('keydown', e => { if (e.key === 'Escape') { closeSpinePanel(); closeFilterPanel(); } });
 document.addEventListener('click', e => {
   const panel = $('spine-panel');
   if (panel && !panel.hidden && !panel.contains(e.target) && !e.target.closest('.spine')) closeSpinePanel();
@@ -329,29 +364,143 @@ document.addEventListener('click', e => {
 
 /* ── database views ── */
 let tab = 'writing', view = 'gallery', room = 'fiction';
+let f1Val = '', f2Val = '';
+let _firstNav = true;
 try { view = localStorage.getItem('view') || 'gallery'; } catch (e) {}
 const uniq = a => [...new Set(a.filter(Boolean))];
-const opts = (el, label, vals) => { el.innerHTML = `<option value="">${label}</option>` + vals.map(v => `<option>${esc(v)}</option>`).join(''); };
-function setupFilters() {
-  const f1 = $('f1'), f2 = $('f2'); f2.hidden = false;
-  if (tab === 'writing') { opts(f1, 'All years', uniq(posts.map(p => p.yr)).sort().reverse()); f2.hidden = true; }
-  if (tab === 'stories') {
-    opts(f1, 'All forms', uniq(stories.map(s => s.f)).sort());
-    opts(f2, 'All genres', uniq(stories.flatMap(s => s.g)).sort());
-    f2.insertAdjacentHTML('beforeend', '<option value="__fav">★ Personal favorites</option><option value="__aw">Award results</option>');
+
+function buildChips(id, allLabel, vals, currentVal, counts, dotColors, labelMap) {
+  const container = $(id);
+  if (!container) return;
+  container.className = 'fc-chips';
+  container.removeAttribute('hidden');
+  const total = vals.reduce((s, v) => s + (counts[v] || 0), 0);
+  let html = `<button class="fc-chip" aria-pressed="${!currentVal}" data-val="">${esc(allLabel)} <span class="fc-count">${total}</span></button>`;
+  for (const v of vals) {
+    if ((counts[v] || 0) === 0) continue;
+    const label = (labelMap && labelMap[v]) ? labelMap[v] : v;
+    const dot = (dotColors && dotColors[v]) ? `<span class="fc-dot" style="--dot:${esc(dotColors[v])}"></span>` : '';
+    html += `<button class="fc-chip" aria-pressed="${currentVal === v}" data-val="${esc(v)}">${dot}${esc(label)} <span class="fc-count">${counts[v]}</span></button>`;
   }
-  if (tab === 'projects') {
-    opts(f1, 'All areas', uniq(projects.map(p => p.cat)).sort());
-    opts(f2, 'All statuses', ['Ongoing', 'Completed']);
-  }
-  if (tab === 'tools') { opts(f1, 'All types', uniq(tools.map(t => t.ty))); opts(f2, 'All stages', uniq(tools.map(t => t.st))); }
-  if (tab === 'bookshelf') {
-    opts(f1, 'All years', uniq(books.map(b => b.yr)).filter(Boolean).sort().reverse());
-    f2.hidden = true;
+  container.innerHTML = html;
+}
+
+function pushFilterUrl() {
+  const sp = new URLSearchParams();
+  if (f1Val) sp.set('f1', f1Val);
+  if (f2Val) sp.set('f2', f2Val);
+  const qs = sp.toString();
+  history.replaceState(null, '', location.pathname + (qs ? '?' + qs : '') + (location.hash || ''));
+}
+
+/* ── filter panel (Library) ── */
+let filterPanelOpen = false;
+const FILTER_ROW_LABELS = {
+  writing:   { f1: 'Year' },
+  stories:   { f1: 'Form',  f2: 'Genre'  },
+  projects:  { f1: 'Area',  f2: 'Status' },
+  tools:     { f1: 'Type',  f2: 'Stage'  },
+  bookshelf: { f1: 'Year' },
+};
+function getFilterDisplayVal(val) {
+  if (val === '__fav') return '★ Favorites';
+  if (val === '__aw') return 'Award results';
+  return val;
+}
+function updateFilterUI() {
+  const btn = $('filter-btn'); if (!btn) return;
+  const cnt = $('filter-cnt'), clearBtn = $('filter-clear'), activeEl = $('active-chips');
+  const active = (f1Val ? 1 : 0) + (f2Val ? 1 : 0);
+  if (cnt) cnt.textContent = active > 0 ? ' · ' + active : '';
+  if (clearBtn) clearBtn.hidden = active === 0;
+  if (activeEl) {
+    activeEl.innerHTML = '';
+    if (!filterPanelOpen && active) {
+      const makeChip = (val, which) => {
+        const c = document.createElement('button');
+        c.className = 'active-chip';
+        c.setAttribute('aria-label', 'Remove filter: ' + getFilterDisplayVal(val));
+        c.textContent = getFilterDisplayVal(val) + ' ×';
+        c.onclick = () => {
+          if (which === 'f1') f1Val = ''; else f2Val = '';
+          $(which)?.querySelectorAll('.fc-chip').forEach(b => b.setAttribute('aria-pressed', !b.dataset.val));
+          pushFilterUrl(); updateFilterUI(); render();
+        };
+        return c;
+      };
+      if (f1Val) activeEl.appendChild(makeChip(f1Val, 'f1'));
+      if (f2Val) activeEl.appendChild(makeChip(f2Val, 'f2'));
+    }
   }
 }
+function updateFilterPanelRows() {
+  const tl = FILTER_ROW_LABELS[tab] || {};
+  const f1l = $('f1-row-lbl'), f2l = $('f2-row-lbl'), f2r = $('f2-row');
+  if (f1l) f1l.textContent = tl.f1 || '';
+  if (f2l) f2l.textContent = tl.f2 || '';
+  if (f2r) f2r.hidden = !tl.f2;
+}
+function openFilterPanel() {
+  const btn = $('filter-btn'), panel = $('filter-panel'); if (!btn || !panel) return;
+  filterPanelOpen = true; btn.setAttribute('aria-expanded', 'true'); panel.hidden = false;
+  updateFilterUI();
+}
+function closeFilterPanel() {
+  const btn = $('filter-btn'), panel = $('filter-panel');
+  if (!filterPanelOpen || !btn || !panel) return;
+  filterPanelOpen = false; btn.setAttribute('aria-expanded', 'false'); panel.hidden = true;
+  updateFilterUI(); btn.focus();
+}
+function closeFilterPanelSilent() {
+  const btn = $('filter-btn'), panel = $('filter-panel'); if (!btn || !panel) return;
+  filterPanelOpen = false; btn.setAttribute('aria-expanded', 'false'); panel.hidden = true;
+  updateFilterUI();
+}
+
+function setupFilters() {
+  const f2 = $('f2');
+  if (tab === 'writing') {
+    const years = uniq(posts.map(p => p.yr)).sort().reverse();
+    const c = {}; for (const p of posts) c[p.yr] = (c[p.yr] || 0) + 1;
+    buildChips('f1', 'All years', years, f1Val, c);
+    f2.className = 'fc-chips'; f2.setAttribute('hidden', '');
+  }
+  if (tab === 'stories') {
+    const forms = uniq(stories.map(s => s.f)).sort();
+    const fc = {}; for (const s of stories) if (s.f) fc[s.f] = (fc[s.f] || 0) + 1;
+    buildChips('f1', 'All forms', forms, f1Val, fc, FC);
+    const genres = uniq(stories.flatMap(s => s.g)).sort();
+    const gc = {}; for (const s of stories) for (const g of s.g) if (g) gc[g] = (gc[g] || 0) + 1;
+    const f2Vals = [...genres, '__fav', '__aw'];
+    const f2Counts = { ...gc, '__fav': stories.filter(s => s.fav).length, '__aw': stories.filter(s => s.aw).length };
+    buildChips('f2', 'All genres', f2Vals, f2Val, f2Counts, null, { '__fav': '★ Personal favorites', '__aw': 'Award results' });
+  }
+  if (tab === 'projects') {
+    const cats = uniq(projects.map(p => p.cat)).sort();
+    const cc = {}; for (const p of projects) cc[p.cat] = (cc[p.cat] || 0) + 1;
+    buildChips('f1', 'All areas', cats, f1Val, cc);
+    const sc = { 'Ongoing': projects.filter(p => p.ongoing).length, 'Completed': projects.filter(p => !p.ongoing).length };
+    buildChips('f2', 'All statuses', ['Ongoing', 'Completed'], f2Val, sc);
+  }
+  if (tab === 'tools') {
+    const types = uniq(tools.map(t => t.ty));
+    const tc = {}; for (const t of tools) tc[t.ty] = (tc[t.ty] || 0) + 1;
+    buildChips('f1', 'All types', types, f1Val, tc);
+    const stages = uniq(tools.map(t => t.st));
+    const stc = {}; for (const t of tools) stc[t.st] = (stc[t.st] || 0) + 1;
+    buildChips('f2', 'All stages', stages, f2Val, stc);
+  }
+  if (tab === 'bookshelf') {
+    const years = uniq(books.map(b => b.yr)).filter(Boolean).sort().reverse();
+    const c = {}; for (const b of books) if (b.yr) c[b.yr] = (c[b.yr] || 0) + 1;
+    buildChips('f1', 'All years', years, f1Val, c);
+    f2.className = 'fc-chips'; f2.setAttribute('hidden', '');
+  }
+  updateFilterPanelRows(); updateFilterUI();
+}
+
 function rows() {
-  const q = $('q').value.trim().toLowerCase(), a = $('f1').value, b = $('f2').value;
+  const q = $('q').value.trim().toLowerCase(), a = f1Val, b = f2Val;
   const m = x => !q || x.t.toLowerCase().includes(q);
   if (tab === 'writing') return posts.filter(p => m(p) && (!a || p.yr === a));
   if (tab === 'stories') return stories.filter(s => m(s) && (!a || s.f === a) && (!b || (b === '__fav' ? s.fav : b === '__aw' ? s.aw : s.g.includes(b))));
@@ -374,19 +523,27 @@ function rows() {
   return tools.filter(t => m(t) && (!a || t.ty === a) && (!b || t.st === b));
 }
 const shareBtn = (id, url) => `<button class="sh" data-u="${esc(url || '')}" data-id="${id}">Copy link</button>`;
-const link = (url, inner) => url ? `<a href="${esc(url)}">${inner}</a>` : inner;
+const link = (url, inner) => {
+  if (!url) return inner;
+  const ext = url.startsWith('http');
+  const attrs = ext ? ' target="_blank" rel="noopener noreferrer"' : '';
+  const sr    = ext ? '<span class="sr-only"> (opens in a new tab)</span>' : '';
+  return `<a href="${esc(url)}"${attrs}>${inner}${sr}</a>`;
+};
 function render() {
   const r = rows(), out = $('out');
-  $('count').textContent = r.length + (r.length === 1 ? ' item' : ' items');
-  if (!r.length) { out.innerHTML = '<p class="empty">Nothing matches. Clear the search or filters.</p>'; return; }
+  const total = tab === 'writing' ? posts.length : tab === 'stories' ? stories.length : tab === 'projects' ? projects.length : tab === 'bookshelf' ? books.length : tools.length;
+  $('count').textContent = 'Showing ' + r.length + ' of ' + total;
+  if (!r.length) { out.innerHTML = '<p class="empty">Nothing here yet. Try another filter.</p>'; return; }
 
   if (tab === 'bookshelf') { renderBookSpines(r); return; }
   if (tab === 'stories' && view === 'shelf') { renderShelfView(r); return; }
+  if (tab === 'writing' && view === 'shelf') { renderNewsletterShelfView(r); return; }
 
   if (view === 'table') {
     if (tab === 'writing') out.innerHTML = `<table class="stack"><thead><tr><th>Title</th><th>Published</th><th></th></tr></thead><tbody>${r.map(p => `<tr id="${p.id}"><td class="ttl">${link(p.url, esc(p.t))}</td><td class="wk">${fmtD(p.d)}</td><td>${shareBtn(p.id, p.url)}</td></tr>`).join('')}</tbody></table>`;
     if (tab === 'stories') out.innerHTML = `<table class="stack"><thead><tr><th>Week</th><th>Title</th><th>Form</th><th>Genre</th><th></th></tr></thead><tbody>${r.map(s => `<tr id="${s.id}"><td class="wk">${esc(s.w)}</td><td class="ttl">${s.fav ? '<span class="star" title="Personal favorite">★</span> ' : ''}${link(s.url, esc(s.t))}${s.aw ? `<span class="award">${esc(s.aw)}</span>` : ''}</td><td>${tag(s.f)}</td><td>${s.g.filter(g => g !== s.f).map(tag).join('')}</td><td>${shareBtn(s.id, s.url)}</td></tr>`).join('')}</tbody></table>`;
-    if (tab === 'projects') out.innerHTML = `<table class="stack"><thead><tr><th>Project</th><th>When</th><th>Area</th><th>Links</th><th></th></tr></thead><tbody>${r.map(p => `<tr id="${p.id}"><td class="ttl">${esc(p.t)}<span class="award" style="color:var(--muted)">${esc(p.one)}</span></td><td class="wk">${span(p)}</td><td>${tag(p.cat)}</td><td>${p.links.map(([l, u]) => `<a href="${esc(u)}">${esc(l)}</a>`).join('<br>')}</td><td>${shareBtn(p.id)}</td></tr>`).join('')}</tbody></table>`;
+    if (tab === 'projects') out.innerHTML = `<table class="stack"><thead><tr><th>Project</th><th>When</th><th>Area</th><th>Links</th><th></th></tr></thead><tbody>${r.map(p => `<tr id="${p.id}"><td class="ttl">${esc(p.t)}<span class="award" style="color:var(--muted)">${esc(p.one)}</span></td><td class="wk">${span(p)}</td><td>${tag(p.cat)}</td><td>${p.links.map(([l, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(l)}<span class="sr-only"> (opens in a new tab)</span></a>`).join('<br>')}</td><td>${shareBtn(p.id)}</td></tr>`).join('')}</tbody></table>`;
     if (tab === 'tools') out.innerHTML = `<table class="stack"><thead><tr><th>Name</th><th>Type</th><th>Stage</th><th></th></tr></thead><tbody>${r.map(t => `<tr id="${t.id}"><td class="ttl">${link(t.url, esc(t.t))}${t.one ? `<span class="award" style="color:var(--muted)">${esc(t.one)}</span>` : ''}</td><td>${tag(t.ty)}</td><td>${tag(t.st)}</td><td>${shareBtn(t.id, t.url)}</td></tr>`).join('')}</tbody></table>`;
     return;
   }
@@ -394,17 +551,28 @@ function render() {
   out.innerHTML = '<div class="grid">' + r.map(x => {
     if (tab === 'writing') return `<article class="card" id="${x.id}">${link(x.url, thumb(x, ''))}<span class="wk">${fmtD(x.d)}</span><h3>${link(x.url, esc(x.t))}</h3><div class="foot">${link(x.url, 'Read')}${shareBtn(x.id, x.url)}</div></article>`;
     if (tab === 'stories') return `<article class="card" id="${x.id}">${link(x.url, thumb(x, x.w))}<span class="wk">Week ${esc(x.w)}${x.fav ? ' <span class="star">★</span>' : ''}</span><h3>${link(x.url, esc(x.t))}</h3>${x.aw ? `<span class="award">${esc(x.aw)}</span>` : ''}<div>${tag(x.f)}${x.g.filter(g => g !== x.f).map(tag).join('')}</div><div class="foot">${link(x.url, 'Read')}${shareBtn(x.id, x.url)}</div></article>`;
-    if (tab === 'projects') return `<article class="card" id="${x.id}"><div class="th" style="--fc:${TINT(x.cat)}"><img loading="lazy" alt="" src="${esc(x.img)}" onerror="this.remove()"></div><span class="wk">${span(x)}</span><h3>${esc(x.t)}</h3><p style="margin:0;color:var(--muted)">${esc(x.one)}</p><div>${tag(x.cat)}</div><div class="foot"><span>${x.links.map(([l, u]) => `<a href="${esc(u)}">${esc(l)}</a>`).join(' · ')}</span>${shareBtn(x.id)}</div></article>`;
+    if (tab === 'projects') return `<article class="card" id="${x.id}"><div class="th" style="--fc:${TINT(x.cat)}"><img loading="lazy" alt="" src="${esc(x.img)}" onerror="this.remove()"></div><span class="wk">${span(x)}</span><h3>${esc(x.t)}</h3><p style="margin:0;color:var(--muted)">${esc(x.one)}</p><div>${tag(x.cat)}</div><div class="foot"><span>${x.links.map(([l, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(l)}<span class="sr-only"> (opens in a new tab)</span></a>`).join(' · ')}</span>${shareBtn(x.id)}</div></article>`;
     return `<article class="card" id="${x.id}">${x.img ? `<div class="th" style="--fc:${TINT(x.t)}"><img loading="lazy" alt="" src="${esc(x.img)}" onerror="this.remove()"></div>` : ''}<h3>${link(x.url, esc(x.t))}</h3>${x.one ? `<p style="margin:0;color:var(--muted)">${esc(x.one)}</p>` : ''}<div>${tag(x.ty)}${tag(x.st)}</div><div class="foot"><span></span>${shareBtn(x.id, x.url)}</div></article>`;
   }).join('') + '</div>';
 }
 function go() {
   const h = decodeURIComponent(location.hash.slice(1)) || 'writing';
   const t = h.startsWith('s-') ? 'stories' : h.startsWith('p-') ? 'writing' : h.startsWith('t-') ? 'tools' : h.startsWith('x-') ? 'projects' : h.startsWith('b-') ? 'bookshelf' : ['writing', 'stories', 'tools', 'projects', 'bookshelf'].includes(h) ? h : 'writing';
-  const tabChanged = t !== tab || !$('f1').options.length;
+  const tabChanged = t !== tab || !$('f1').querySelector('.fc-chip');
   if (tabChanged) {
-    tab = t; $('q').value = ''; setupFilters();
-    view = tab === 'stories' ? 'shelf' : view === 'shelf' ? 'gallery' : view;
+    tab = t; $('q').value = '';
+    if (_firstNav) {
+      const sp = new URLSearchParams(location.search);
+      f1Val = sp.get('f1') || '';
+      f2Val = sp.get('f2') || '';
+      _firstNav = false;
+    } else {
+      f1Val = ''; f2Val = '';
+      pushFilterUrl();
+    }
+    setupFilters();
+    closeFilterPanelSilent();
+    view = tab === 'stories' ? 'shelf' : (view === 'shelf' && tab !== 'writing') ? 'gallery' : view;
     closeSpinePanel();
   }
   document.querySelectorAll('nav a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + tab));
@@ -420,8 +588,21 @@ $('out').addEventListener('click', async e => {
   const url = b.dataset.u || location.href.split('#')[0] + '#' + b.dataset.id;
   try { await navigator.clipboard.writeText(url); toast('Link copied — send it to someone'); } catch (err) { toast(url); }
 });
-['q', 'f1', 'f2'].forEach(id => $(id).addEventListener('input', render));
+$('q').addEventListener('input', render);
+['f1', 'f2'].forEach(id => {
+  const el = $(id); if (!el) return;
+  el.addEventListener('click', e => {
+    const btn = e.target.closest('.fc-chip'); if (!btn) return;
+    const val = btn.dataset.val;
+    if (id === 'f1') f1Val = val; else f2Val = val;
+    el.querySelectorAll('.fc-chip').forEach(b => b.setAttribute('aria-pressed', b.dataset.val === val));
+    pushFilterUrl(); updateFilterUI();
+    render();
+  });
+});
 $('vg').onclick = () => setView('gallery'); $('vs').onclick = () => setView('shelf'); $('vt').onclick = () => setView('table');
+const _fb = $('filter-btn'); if (_fb) _fb.onclick = () => filterPanelOpen ? closeFilterPanel() : openFilterPanel();
+const _fc = $('filter-clear'); if (_fc) _fc.onclick = () => { f1Val = ''; f2Val = ''; $('f1')?.querySelectorAll('.fc-chip').forEach(b => b.setAttribute('aria-pressed', !b.dataset.val)); $('f2')?.querySelectorAll('.fc-chip').forEach(b => b.setAttribute('aria-pressed', !b.dataset.val)); pushFilterUrl(); updateFilterUI(); render(); };
 window.addEventListener('hashchange', go);
 setView(view); go();
 }

@@ -19,9 +19,11 @@ export default function RootLayout({ children }) {
       <head>
         {/* No-flash theme: set data-theme before any paint */}
         <script dangerouslySetInnerHTML={{ __html: `try{var t=localStorage.getItem('theme');if(t)document.documentElement.setAttribute('data-theme',t)}catch(e){}` }} />
+        {/* No-flash welcome: show overlay only on / with no ride param, unless forced */}
+        <script dangerouslySetInnerHTML={{ __html: `try{var w=localStorage.getItem('welcomed'),p=location.pathname,s=location.search;if(p==='/'&&!/[?&]r=/.test(s)&&(!w||/[?&]welcome=1/.test(s)))document.documentElement.dataset.welcome='1'}catch(e){}` }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link href="https://fonts.googleapis.com/css2?family=Gilda+Display&family=Josefin+Sans:wght@400;600&family=Lato:wght@400;700&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;700;800&display=swap" rel="stylesheet" />
       </head>
       <body>{children}</body>
     </html>
