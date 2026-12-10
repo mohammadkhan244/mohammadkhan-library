@@ -30,7 +30,7 @@ h3{font:700 19px/1.25 'Libre Franklin',system-ui,sans-serif;margin:0}
 
 /* ── filter chips ── */
 .chips{display:flex;flex-wrap:wrap;gap:6px;margin-bottom:14px}
-.chips button{min-height:36px;font:14px 'Libre Franklin',system-ui,sans-serif;letter-spacing:.03em;border-radius:999px;border:1px solid var(--border);background:var(--bg);color:var(--muted);padding:0 14px;cursor:pointer}
+.chips button{min-height:44px;font:14px 'Libre Franklin',system-ui,sans-serif;letter-spacing:.03em;border-radius:999px;border:1px solid var(--border);background:var(--bg);color:var(--muted);padding:0 14px;cursor:pointer}
 .chips button[aria-pressed=true]{background:var(--accent);color:var(--bg);border-color:var(--accent)}
 .chips button:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
 
@@ -184,14 +184,15 @@ footer{color:var(--muted);font:13px 'Libre Franklin',system-ui,sans-serif;border
 
 /* ── Train of Thought ── */
 .train-chrome{display:flex;align-items:center;gap:16px;padding:0 max(5vw,16px);border-bottom:1px solid var(--border);background:var(--bg);position:sticky;top:0;z-index:10;min-height:52px}
-.train-home{text-decoration:none;display:flex;align-items:baseline;gap:8px;flex-shrink:0}
+.train-home{text-decoration:none;display:flex;align-items:center;gap:8px;flex-shrink:0;min-height:44px}
 .train-name{font:600 18px 'Libre Franklin',system-ui,sans-serif;color:var(--text)}
 .train-sub{font:13px 'Libre Franklin',system-ui,sans-serif;color:var(--muted)}
 .train-nav{display:flex;gap:0;overflow-x:auto;flex:1}
 .train-nav a{flex:none;padding:16px 14px;color:var(--muted);text-decoration:none;font:500 13px 'Libre Franklin',system-ui,sans-serif;letter-spacing:.03em;border-bottom:2px solid transparent;white-space:nowrap}
 .train-nav a[aria-current]{color:var(--text);border-color:var(--accent)}
 .train-nav a:hover{color:var(--text)}
-.train-theme-btn{all:unset;cursor:pointer;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:6px;border:1px solid var(--border);color:var(--muted);flex-shrink:0}
+.train-theme-btn{all:unset;cursor:pointer;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:6px;border:1px solid var(--border);color:var(--muted);flex-shrink:0;position:relative}
+.train-theme-btn::after{content:'';position:absolute;inset:-6px}
 .train-theme-btn:hover{color:var(--text)}
 .train-wrap{max-width:1000px;margin:0 auto;padding:clamp(20px,3vw,40px) max(5vw,16px) 100px}
 .train-lobby{max-width:680px}
@@ -264,13 +265,14 @@ footer{color:var(--muted);font:13px 'Libre Franklin',system-ui,sans-serif;border
 /* route strip */
 .route-label{font:500 11px 'Libre Franklin',system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0}
 .route-hd{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px}
-.btn-share-ride{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font:500 11px 'Libre Franklin',system-ui,sans-serif;letter-spacing:.04em;color:var(--accent);border:1px solid var(--accent);border-radius:6px;padding:5px 10px;min-height:28px;box-sizing:border-box;line-height:1;flex-shrink:0}
+.btn-share-ride{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font:500 11px 'Libre Franklin',system-ui,sans-serif;letter-spacing:.04em;color:var(--accent);border:1px solid var(--accent);border-radius:6px;padding:5px 10px;min-height:44px;box-sizing:border-box;line-height:1;flex-shrink:0}
 .btn-share-ride:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .btn-share-ride:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
 .route-strip-wrap{overflow-x:auto;border-bottom:1px solid var(--border);padding:16px 0 20px;margin-bottom:28px;-webkit-overflow-scrolling:touch}
 .route-strip{display:flex;align-items:flex-start;gap:0;min-width:max-content}
 .rd-seg{position:relative;display:flex;flex-direction:column;align-items:center;width:64px}
 .rd-dot{all:unset;display:block;width:10px;height:10px;border-radius:50%;background:var(--accent);cursor:pointer;position:relative;z-index:1}
+.rd-dot::after{content:'';position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);width:44px;height:44px}
 .rd-dot:focus-visible{outline:2px solid var(--signal);outline-offset:3px}
 .rd-seg.rd-cur .rd-dot{width:14px;height:14px;outline:3px solid var(--accent);outline-offset:3px;cursor:default}
 .rd-seg.rd-future .rd-dot{background:transparent;border:2px solid var(--border);cursor:pointer;width:10px;height:10px;outline:none}
@@ -414,7 +416,7 @@ footer{color:var(--muted);font:13px 'Libre Franklin',system-ui,sans-serif;border
 .btn-sec:hover{border-color:var(--accent);color:var(--accent)}
 .btn-sec:disabled{opacity:.4;cursor:not-allowed}
 .btn-sec:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
-.btn-ghost{font:500 13px 'Libre Franklin',system-ui,sans-serif;letter-spacing:.03em;padding:8px 16px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;min-height:40px;white-space:nowrap}
+.btn-ghost{font:500 13px 'Libre Franklin',system-ui,sans-serif;letter-spacing:.03em;padding:8px 16px;border-radius:8px;border:1px solid var(--border);background:transparent;color:var(--muted);cursor:pointer;min-height:44px;white-space:nowrap}
 .btn-ghost:hover{color:var(--text);border-color:var(--muted)}
 .btn-ghost:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
 
@@ -496,12 +498,13 @@ body:has([data-nook]){background:#0d1829}
   background:#0d1829;
   position:sticky;top:0;z-index:10;flex-shrink:0;
 }
-.nook-home{display:flex;align-items:baseline;gap:8px;text-decoration:none;flex-shrink:0}
+.nook-home{display:flex;align-items:center;gap:8px;text-decoration:none;flex-shrink:0;min-height:44px}
 .nook-home-name{font:600 17px 'Libre Franklin',system-ui,sans-serif;color:#f5ecc2}
 .nook-home-sub{font:13px 'Libre Franklin',system-ui,sans-serif;color:#b5b1d8}
 .nook-timer-display{flex:1;font:600 13px/1 'Libre Franklin',monospace;letter-spacing:.06em;font-variant-numeric:tabular-nums;color:#fdc57e;text-align:center}
 .nook-chrome-right{display:flex;gap:8px;align-items:center;margin-left:auto}
-.nook-theme-btn{all:unset;cursor:pointer;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:6px;border:1px solid #40456a;color:#b5b1d8;flex-shrink:0}
+.nook-theme-btn{all:unset;cursor:pointer;width:32px;height:32px;display:flex;align-items:center;justify-content:center;border-radius:6px;border:1px solid #40456a;color:#b5b1d8;flex-shrink:0;position:relative}
+.nook-theme-btn::after{content:'';position:absolute;inset:-6px}
 .nook-theme-btn:hover{color:#f5ecc2;border-color:#b5b1d8}
 .nook-theme-btn:focus-visible{outline:2px solid #f48067;outline-offset:2px}
 
@@ -632,7 +635,7 @@ body:has([data-nook]){background:#0d1829}
   all:unset;cursor:pointer;box-sizing:border-box;
   font:500 13px 'Libre Franklin',system-ui,sans-serif;letter-spacing:.03em;
   padding:8px 16px;border-radius:8px;border:1px solid #2a3050;
-  color:#66629c;min-height:40px;white-space:nowrap;
+  color:#66629c;min-height:44px;white-space:nowrap;
 }
 .nook-btn-ghost:hover{color:#b5b1d8;border-color:#40456a}
 .nook-btn-ghost:focus-visible{outline:2px solid #f48067;outline-offset:2px}
@@ -827,7 +830,8 @@ body:has([data-nook]){background:#0d1829}
 .fd-nav a{flex:none;padding:18px 12px;color:var(--muted);text-decoration:none;font:500 13px 'Libre Franklin',system-ui,sans-serif;letter-spacing:.03em;border-bottom:2px solid transparent;white-space:nowrap}
 .fd-nav a[aria-current]{color:var(--text);border-color:var(--accent)}
 .fd-nav a:hover{color:var(--text)}
-.fd-theme-btn{all:unset;cursor:pointer;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid var(--border);color:var(--muted);flex-shrink:0;margin-left:auto}
+.fd-theme-btn{all:unset;cursor:pointer;width:44px;height:44px;display:flex;align-items:center;justify-content:center;border-radius:8px;border:1px solid var(--border);color:var(--muted);flex-shrink:0;margin-left:auto;position:relative}
+.fd-theme-btn::after{content:'';position:absolute;inset:-3px}
 .fd-theme-btn:hover{color:var(--text);border-color:var(--accent)}
 .fd-theme-btn:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
 
@@ -990,10 +994,10 @@ body:has([data-nook]){background:#0d1829}
 /* ── Footer ── */
 .fd-footer{display:flex;flex-wrap:wrap;align-items:center;justify-content:space-between;gap:8px 20px;padding-top:clamp(20px,3vw,32px);padding-bottom:clamp(20px,3vw,32px);border-top:1px solid var(--border)}
 .fd-footer-byline{width:100%;font:13px/1.5 'Libre Franklin',system-ui,sans-serif;color:var(--muted);margin:4px 0 0;border-top:1px solid var(--border);padding-top:10px}
-.fd-footer-logo{font:700 13px 'Libre Franklin',system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--text);text-decoration:none}
+.fd-footer-logo{font:700 13px 'Libre Franklin',system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--text);text-decoration:none;display:inline-flex;align-items:center;min-height:44px}
 .fd-footer-logo:hover{color:var(--accent)}
 .fd-footer-links{display:flex;gap:10px;align-items:center;font:13px 'Libre Franklin',system-ui,sans-serif;color:var(--muted)}
-.fd-footer-links a{color:var(--muted);text-decoration:none}
+.fd-footer-links a{color:var(--muted);text-decoration:none;display:inline-flex;align-items:center;min-height:44px}
 .fd-footer-links a:hover{color:var(--text);text-decoration:underline}
 
 /* ── Bottom tab bar (front door mobile, Phase 2) ── */
@@ -1107,7 +1111,7 @@ body:has([data-nook]){background:#0d1829}
 .lb-proj-when{font:13px 'Libre Franklin',system-ui,sans-serif;color:var(--muted);margin:0}
 .lb-proj-line{font:15px/1.5 'Libre Franklin',system-ui,sans-serif;color:var(--muted);margin:0}
 .lb-proj-links{display:flex;flex-wrap:wrap;gap:6px;margin-top:4px}
-.lb-proj-pill{min-height:36px!important;padding:0 14px!important;font-size:13px!important;margin-top:0!important}
+.lb-proj-pill{min-height:44px!important;padding:0 14px!important;font-size:13px!important;margin-top:0!important}
 @media(max-width:900px){.lb-proj-grid{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:480px){.lb-proj-grid{grid-template-columns:1fr}}
 

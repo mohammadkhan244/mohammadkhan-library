@@ -243,7 +243,7 @@ export default async function TrainPage() {
             <span className="share-title">Your ride</span>
             <button className="share-close" id="close-share" aria-label="Close">×</button>
           </div>
-          <img id="share-ticket" className="share-ticket" alt="Ticket preview" src="" />
+          <img id="share-ticket" className="share-ticket" alt="Ticket preview" />
           <div className="share-btns">
             <button id="sheet-share" className="btn-primary" hidden>Share</button>
             <button id="sheet-copy" className="btn-sec">Copy link</button>
