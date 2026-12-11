@@ -155,6 +155,13 @@ export default async function NookPage() {
           <a className="nook-home" href="/">
             <span className="nook-home-name">Mohammad Khan</span>
           </a>
+          <nav className="nook-nav" aria-label="Site">
+            <a href="/">Home</a>
+            <a href="/train">Train</a>
+            <a href="/library">Library</a>
+            <a href="/lab">Lab</a>
+            <a href="/nook" aria-current="page">Nook</a>
+          </nav>
           <span className="nook-timer-display" id="nook-timer-display" hidden />
           <div className="nook-chrome-right">
             <button id="nook-theme" className="nook-theme-btn" aria-label="Switch theme">
@@ -278,6 +285,7 @@ export default async function NookPage() {
           <a href="/train">Train</a>
           <a href="/library">Library</a>
           <a href="/lab">Lab</a>
+          <a href="/nook" aria-current="page">Nook</a>
         </nav>
       </div>
 

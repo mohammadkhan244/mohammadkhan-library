@@ -1,4 +1,15 @@
 {
+// Redirect old Library tab links that now live on other pages
+(function(){
+  var h=decodeURIComponent(location.hash.slice(1));
+  var sp=new URLSearchParams(location.search);
+  var t=sp.get('tab')||h;
+  if(t==='projects'){location.replace('/lab#projects');return;}
+  if(t==='tools')   {location.replace('/lab#tools');   return;}
+  if(t==='nook')    {location.replace('/nook');         return;}
+  if(t==='train')   {location.replace('/train');        return;}
+})();
+
 const D = JSON.parse(document.getElementById('data').textContent);
 
 // Spine colours — reference CSS variables from theme.css (no hex in JS).
@@ -415,9 +426,7 @@ function pushFilterUrl() {
 let filterPanelOpen = false;
 const FILTER_ROW_LABELS = {
   writing:   { f1: 'Year' },
-  stories:   { f1: 'Form',  f2: 'Genre'  },
-  projects:  { f1: 'Area',  f2: 'Status' },
-  tools:     { f1: 'Type',  f2: 'Stage'  },
+  stories:   { f1: 'Form',  f2: 'Genre' },
   bookshelf: { f1: 'Year' },
 };
 function getFilterDisplayVal(val) {
@@ -493,21 +502,6 @@ function setupFilters() {
     const f2Counts = { ...gc, '__fav': stories.filter(s => s.fav).length, '__aw': stories.filter(s => s.aw).length };
     buildChips('f2', 'All genres', f2Vals, f2Val, f2Counts, null, { '__fav': '★ Personal favorites', '__aw': 'Award results' });
   }
-  if (tab === 'projects') {
-    const cats = uniq(projects.map(p => p.cat)).sort();
-    const cc = {}; for (const p of projects) cc[p.cat] = (cc[p.cat] || 0) + 1;
-    buildChips('f1', 'All areas', cats, f1Val, cc);
-    const sc = { 'Ongoing': projects.filter(p => p.ongoing).length, 'Completed': projects.filter(p => !p.ongoing).length };
-    buildChips('f2', 'All statuses', ['Ongoing', 'Completed'], f2Val, sc);
-  }
-  if (tab === 'tools') {
-    const types = uniq(tools.map(t => t.ty));
-    const tc = {}; for (const t of tools) tc[t.ty] = (tc[t.ty] || 0) + 1;
-    buildChips('f1', 'All types', types, f1Val, tc);
-    const stages = uniq(tools.map(t => t.st));
-    const stc = {}; for (const t of tools) stc[t.st] = (stc[t.st] || 0) + 1;
-    buildChips('f2', 'All stages', stages, f2Val, stc);
-  }
   if (tab === 'bookshelf') {
     const years = uniq(books.map(b => b.yr)).filter(Boolean).sort().reverse();
     const c = {}; for (const b of books) if (b.yr) c[b.yr] = (c[b.yr] || 0) + 1;
@@ -522,15 +516,6 @@ function rows() {
   const m = x => !q || x.t.toLowerCase().includes(q);
   if (tab === 'writing') return posts.filter(p => m(p) && (!a || p.yr === a));
   if (tab === 'stories') return stories.filter(s => m(s) && (!a || s.f === a) && (!b || (b === '__fav' ? s.fav : b === '__aw' ? s.aw : s.g.includes(b))));
-  if (tab === 'projects') {
-    return projects.filter(p => {
-      if (!(!q || p.t.toLowerCase().includes(q))) return false;
-      if (a && p.cat !== a) return false;
-      if (b === 'Ongoing' && !p.ongoing) return false;
-      if (b === 'Completed' && p.ongoing) return false;
-      return true;
-    });
-  }
   if (tab === 'bookshelf') {
     return books.filter(bk => {
       if (q && !bk.title.toLowerCase().includes(q) && !bk.authors.toLowerCase().includes(q)) return false;
@@ -538,7 +523,7 @@ function rows() {
       return true;
     });
   }
-  return tools.filter(t => m(t) && (!a || t.ty === a) && (!b || t.st === b));
+  return [];
 }
 const shareBtn = (id, url) => `<button class="sh" data-u="${esc(url || '')}" data-id="${id}">Copy link</button>`;
 const link = (url, inner) => {
@@ -550,7 +535,7 @@ const link = (url, inner) => {
 };
 function render() {
   const r = rows(), out = $('out');
-  const total = tab === 'writing' ? posts.length : tab === 'stories' ? stories.length : tab === 'projects' ? projects.length : tab === 'bookshelf' ? books.length : tools.length;
+  const total = tab === 'writing' ? posts.length : tab === 'stories' ? stories.length : tab === 'bookshelf' ? books.length : 0;
   $('count').textContent = 'Showing ' + r.length + ' of ' + total;
   if (!r.length) { out.innerHTML = '<p class="empty">Nothing here yet. Try another filter.</p>'; return; }
 
@@ -561,21 +546,18 @@ function render() {
   if (view === 'table') {
     if (tab === 'writing') out.innerHTML = `<table class="stack"><thead><tr><th>Title</th><th>Published</th><th></th></tr></thead><tbody>${r.map(p => `<tr id="${p.id}"><td class="ttl">${link(p.url, esc(p.t))}</td><td class="wk">${fmtD(p.d)}</td><td>${shareBtn(p.id, p.url)}</td></tr>`).join('')}</tbody></table>`;
     if (tab === 'stories') out.innerHTML = `<table class="stack"><thead><tr><th>Week</th><th>Title</th><th>Form</th><th>Genre</th><th></th></tr></thead><tbody>${r.map(s => `<tr id="${s.id}"><td class="wk">${esc(s.w)}</td><td class="ttl">${s.fav ? '<span class="star" title="Personal favorite">★</span> ' : ''}${link(s.url, esc(s.t))}${s.aw ? `<span class="award">${esc(s.aw)}</span>` : ''}</td><td>${tag(s.f)}</td><td>${s.g.filter(g => g !== s.f).map(tag).join('')}</td><td>${shareBtn(s.id, s.url)}</td></tr>`).join('')}</tbody></table>`;
-    if (tab === 'projects') out.innerHTML = `<table class="stack"><thead><tr><th>Project</th><th>When</th><th>Area</th><th>Links</th><th></th></tr></thead><tbody>${r.map(p => `<tr id="${p.id}"><td class="ttl">${esc(p.t)}<span class="award" style="color:var(--muted)">${esc(p.one)}</span></td><td class="wk">${span(p)}</td><td>${tag(p.cat)}</td><td>${p.links.map(([l, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(l)}<span class="sr-only"> (opens in a new tab)</span></a>`).join('<br>')}</td><td>${shareBtn(p.id)}</td></tr>`).join('')}</tbody></table>`;
-    if (tab === 'tools') out.innerHTML = `<table class="stack"><thead><tr><th>Name</th><th>Type</th><th>Stage</th><th></th></tr></thead><tbody>${r.map(t => `<tr id="${t.id}"><td class="ttl">${link(t.url, esc(t.t))}${t.one ? `<span class="award" style="color:var(--muted)">${esc(t.one)}</span>` : ''}</td><td>${tag(t.ty)}</td><td>${tag(t.st)}</td><td>${shareBtn(t.id, t.url)}</td></tr>`).join('')}</tbody></table>`;
     return;
   }
 
   out.innerHTML = '<div class="grid">' + r.map(x => {
     if (tab === 'writing') return `<article class="card" id="${x.id}">${link(x.url, thumb(x, ''))}<span class="wk">${fmtD(x.d)}</span><h3>${link(x.url, esc(x.t))}</h3><div class="foot">${link(x.url, 'Read')}${shareBtn(x.id, x.url)}</div></article>`;
     if (tab === 'stories') return `<article class="card" id="${x.id}">${link(x.url, thumb(x, x.w))}<span class="wk">Week ${esc(x.w)}${x.fav ? ' <span class="star">★</span>' : ''}</span><h3>${link(x.url, esc(x.t))}</h3>${x.aw ? `<span class="award">${esc(x.aw)}</span>` : ''}<div>${tag(x.f)}${x.g.filter(g => g !== x.f).map(tag).join('')}</div><div class="foot">${link(x.url, 'Read')}${shareBtn(x.id, x.url)}</div></article>`;
-    if (tab === 'projects') return `<article class="card" id="${x.id}"><div class="th" style="--fc:${TINT(x.cat)}"><img loading="lazy" alt="" src="${esc(x.img)}" onerror="this.remove()"></div><span class="wk">${span(x)}</span><h3>${esc(x.t)}</h3><p style="margin:0;color:var(--muted)">${esc(x.one)}</p><div>${tag(x.cat)}</div><div class="foot"><span>${x.links.map(([l, u]) => `<a href="${esc(u)}" target="_blank" rel="noopener noreferrer">${esc(l)}<span class="sr-only"> (opens in a new tab)</span></a>`).join(' · ')}</span>${shareBtn(x.id)}</div></article>`;
-    return `<article class="card" id="${x.id}">${x.img ? `<div class="th" style="--fc:${TINT(x.t)}"><img loading="lazy" alt="" src="${esc(x.img)}" onerror="this.remove()"></div>` : ''}<h3>${link(x.url, esc(x.t))}</h3>${x.one ? `<p style="margin:0;color:var(--muted)">${esc(x.one)}</p>` : ''}<div>${tag(x.ty)}${tag(x.st)}</div><div class="foot"><span></span>${shareBtn(x.id, x.url)}</div></article>`;
+    return '';
   }).join('') + '</div>';
 }
 function go() {
   const h = decodeURIComponent(location.hash.slice(1)) || 'writing';
-  const t = h.startsWith('s-') ? 'stories' : h.startsWith('p-') ? 'writing' : h.startsWith('t-') ? 'tools' : h.startsWith('x-') ? 'projects' : h.startsWith('b-') ? 'bookshelf' : ['writing', 'stories', 'tools', 'projects', 'bookshelf'].includes(h) ? h : 'writing';
+  const t = h.startsWith('s-') ? 'stories' : h.startsWith('p-') ? 'writing' : h.startsWith('b-') ? 'bookshelf' : ['writing', 'stories', 'bookshelf'].includes(h) ? h : 'writing';
   const tabChanged = t !== tab || !$('f1').querySelector('.fc-chip');
   if (tabChanged) {
     tab = t; $('q').value = '';

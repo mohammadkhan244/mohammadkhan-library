@@ -373,6 +373,7 @@ export default async function FrontDoor() {
           <a href="/train">Train of Thought</a>
           <a href="/library">Library</a>
           <a href="/lab">Lab</a>
+          <a href="/nook">Nook</a>
           <a href="/work">Work with me</a>
         </nav>
         <button id="theme-toggle" className="fd-theme-btn" aria-label="Switch theme">
@@ -539,6 +540,13 @@ export default async function FrontDoor() {
             <path d="M10 3v6l-4 9a1 1 0 0 0 .9 1.5h10.2A1 1 0 0 0 18 18l-4-9V3"/>
           </svg>
           Lab
+        </a>
+        <a href="/nook">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+          Nook
         </a>
       </nav>
 
