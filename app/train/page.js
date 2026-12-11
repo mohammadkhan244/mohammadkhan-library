@@ -262,6 +262,8 @@ export default async function TrainPage() {
         <a href="/nook">Nook</a>
       </nav>
 
+      {/* Strip stray ?tab= forwarded by /library redirect */}
+      <script dangerouslySetInnerHTML={{ __html: `if(new URLSearchParams(location.search).has('tab')){history.replaceState({},'',location.pathname+(location.hash||''));}` }} />
       <script id="train-data" type="application/json" dangerouslySetInnerHTML={{ __html: json }} />
       <Script src="/train.js" strategy="afterInteractive" />
     </>

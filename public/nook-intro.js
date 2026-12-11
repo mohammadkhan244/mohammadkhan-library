@@ -5,6 +5,11 @@
   var overlay = document.getElementById('nook-intro');
   if (!overlay) return;
 
+  // ── Strip stray ?tab= forwarded by the /library redirect ────────
+  if (new URLSearchParams(location.search).has('tab')) {
+    history.replaceState({}, '', location.pathname + (location.hash || ''));
+  }
+
   // ── Skip conditions ──────────────────────────────────────────────
   var params = new URLSearchParams(location.search);
   if (params.get('enter') === '1') { overlay.remove(); return; }

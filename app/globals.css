@@ -1182,3 +1182,41 @@ body:has([data-nook]){background:#0d1829}
 .ni-enter-btn:focus-visible{outline:2px solid var(--signal);outline-offset:3px}
 /* elements that nook-intro.js fades in individually */
 .nook-intro .ni-eyebrow,.nook-intro .ni-line,.nook-intro .ni-suggestion,.nook-intro .ni-enter-btn{opacity:0}
+
+/* ── Nav active pill ───────────────────────────────────────────
+   Active = fully-rounded pill. Hover/focus = 1px inset border.
+   Light: #ebd3a2 bg · Dark: #40456a bg · Nook always dark.
+   ───────────────────────────────────────────────────────────── */
+
+/* Desktop nav pill (light) */
+.train-nav a[aria-current],.fd-nav a[aria-current]{background:#ebd3a2;color:#111314 !important;border-radius:999px;border-color:transparent}
+/* Desktop nav pill (dark) */
+[data-theme=dark] .train-nav a[aria-current],[data-theme=dark] .fd-nav a[aria-current]{background:#40456a;color:#f5ecc2 !important}
+@media(prefers-color-scheme:dark){:not([data-theme]) .train-nav a[aria-current],:not([data-theme]) .fd-nav a[aria-current]{background:#40456a;color:#f5ecc2 !important}}
+/* Nook desktop nav — always dark pill */
+.nook-nav a[aria-current=page]{background:#40456a;color:#f5ecc2 !important;border-radius:999px;border-color:transparent}
+
+/* Desktop nav hover/focus border (non-active) */
+.train-nav a:not([aria-current]):hover,.train-nav a:not([aria-current]):focus-visible,.fd-nav a:not([aria-current]):hover,.fd-nav a:not([aria-current]):focus-visible{color:var(--text);box-shadow:inset 0 0 0 1px #c2ae93;border-radius:999px}
+[data-theme=dark] .train-nav a:not([aria-current]):hover,[data-theme=dark] .train-nav a:not([aria-current]):focus-visible,[data-theme=dark] .fd-nav a:not([aria-current]):hover,[data-theme=dark] .fd-nav a:not([aria-current]):focus-visible{box-shadow:inset 0 0 0 1px #40456a}
+@media(prefers-color-scheme:dark){:not([data-theme]) .train-nav a:not([aria-current]):hover,:not([data-theme]) .fd-nav a:not([aria-current]):hover{box-shadow:inset 0 0 0 1px #40456a}}
+.nook-nav a:not([aria-current]):hover,.nook-nav a:not([aria-current]):focus-visible{box-shadow:inset 0 0 0 1px #40456a;border-radius:999px;color:#f5ecc2}
+
+/* Mobile tab pill */
+@media(max-width:600px){
+  .train-tabs a[aria-current]{background:#ebd3a2;color:#111314 !important;border-radius:999px;border-bottom-color:transparent;border-top-color:transparent}
+  [data-theme=dark] .train-tabs a[aria-current]{background:#40456a;color:#f5ecc2 !important}
+  [data-nook] .train-tabs a[aria-current]{background:#40456a;color:#f5ecc2 !important;border-bottom-color:transparent}
+  .train-tabs a:not([aria-current]):hover,.train-tabs a:not([aria-current]):focus-visible{box-shadow:inset 0 0 0 1px #c2ae93;border-radius:999px}
+  [data-theme=dark] .train-tabs a:not([aria-current]):hover,[data-nook] .train-tabs a:not([aria-current]):hover{box-shadow:inset 0 0 0 1px #40456a;border-radius:999px}
+  .fd-tabs a[aria-current]{background:#ebd3a2;color:#111314 !important;border-radius:999px;border-top-color:transparent}
+  [data-theme=dark] .fd-tabs a[aria-current]{background:#40456a;color:#f5ecc2 !important}
+  .fd-tabs a:not([aria-current]):hover,.fd-tabs a:not([aria-current]):focus-visible{box-shadow:inset 0 0 0 1px #c2ae93;border-radius:999px}
+  [data-theme=dark] .fd-tabs a:not([aria-current]):hover{box-shadow:inset 0 0 0 1px #40456a}
+}
+@media(max-width:600px) and (prefers-color-scheme:dark){
+  :not([data-theme]) .train-tabs a[aria-current]{background:#40456a;color:#f5ecc2 !important}
+  :not([data-theme]) .fd-tabs a[aria-current]{background:#40456a;color:#f5ecc2 !important}
+  :not([data-theme]) .train-tabs a:not([aria-current]):hover{box-shadow:inset 0 0 0 1px #40456a}
+  :not([data-theme]) .fd-tabs a:not([aria-current]):hover{box-shadow:inset 0 0 0 1px #40456a}
+}
