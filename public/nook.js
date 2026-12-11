@@ -151,4 +151,9 @@
   }
 
   bindActions();
+
+  // Let nook-intro.js hand off a chosen carriage piece
+  document.addEventListener('nook-pick', e => {
+    if (e.detail?.book) renderBook(e.detail.book);
+  });
 })();

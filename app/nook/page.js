@@ -2,6 +2,7 @@ import Script from 'next/script';
 import { getLibrary, getStoryExcerpt } from '../../lib/notion';
 import { classifyStory } from '../../lib/dewey';
 import Radio from '../../components/Radio';
+import { copy } from '../../data/copy';
 
 export const revalidate = 3600;
 
@@ -132,8 +133,22 @@ export default async function NookPage() {
     opacity: i % 3 === 0 ? 0.55 : 0.4,
   }));
 
+  const nookCopy = copy.nook;
+
   return (
     <>
+      {/* ── Intro overlay (nook-intro.js hides or animates this) ── */}
+      <div id="nook-intro" className="nook-intro" role="dialog" aria-modal="true" aria-labelledby="ni-title">
+        <div className="ni-box">
+          <p className="ni-eyebrow" id="ni-title">{nookCopy.eyebrow}</p>
+          {nookCopy.lines.map((line, i) => (
+            <p key={i} className="ni-line">{line}</p>
+          ))}
+          <div className="ni-suggestion" id="ni-suggestion" />
+          <button type="button" className="ni-enter-btn" id="ni-enter">{nookCopy.enterBtn}</button>
+        </div>
+      </div>
+
       <div data-nook>
         {/* ── Chrome ── */}
         <header className="nook-chrome">
@@ -268,6 +283,7 @@ export default async function NookPage() {
 
       <script id="nook-data" type="application/json" dangerouslySetInnerHTML={{ __html: clientJson }} />
       <Script src="/radio.js" strategy="afterInteractive" />
+      <Script src="/nook-intro.js" strategy="afterInteractive" />
       <Script src="/nook.js" strategy="afterInteractive" />
     </>
   );

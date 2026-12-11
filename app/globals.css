@@ -1185,3 +1185,22 @@ body:has([data-nook]){background:#0d1829}
   .welcome-btn-cta{width:100%}
   .subscribe-pill-wrap{max-width:100%}
 }
+
+/* ── Nook intro overlay ── */
+.nook-intro{position:fixed;inset:0;z-index:90;background:rgba(10,12,20,.85);display:flex;align-items:center;justify-content:center;padding:24px}
+.ni-box{max-width:480px;width:100%;text-align:center}
+.ni-eyebrow{font:700 11px/1 'Libre Franklin',system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--signal);margin:0 0 32px}
+.ni-line{font:400 20px/1.6 'Libre Franklin',system-ui,sans-serif;color:#f5ecc2;margin:0 0 4px}
+.ni-suggestion{margin:28px 0 32px}
+.ni-prompt{font:600 13px/1.4 'Libre Franklin',system-ui,sans-serif;letter-spacing:.04em;color:rgba(245,236,194,.6);margin:0 0 12px;text-transform:uppercase}
+.ni-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
+.ni-chip{min-height:44px;padding:8px 18px;border-radius:999px;border:1.5px solid rgba(245,236,194,.25);background:transparent;color:#f5ecc2;font:400 15px/1.4 'Libre Franklin',system-ui,sans-serif;cursor:pointer;transition:background 180ms,border-color 180ms;white-space:normal;text-align:center}
+.ni-chip:hover{background:rgba(245,236,194,.1);border-color:rgba(245,236,194,.5)}
+.ni-chip--active{background:rgba(245,236,194,.18);border-color:#f5ecc2}
+.ni-chip:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+.ni-suggestion-title{font:600 17px/1.4 'Libre Franklin',system-ui,sans-serif;color:#f5ecc2;margin:4px 0 0}
+.ni-enter-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 32px;border-radius:999px;border:none;background:var(--signal);color:#fff;font:700 19px 'Libre Franklin',system-ui,sans-serif;cursor:pointer;transition:opacity 180ms}
+.ni-enter-btn:hover{opacity:.85}
+.ni-enter-btn:focus-visible{outline:2px solid var(--signal);outline-offset:3px}
+/* elements that nook-intro.js fades in individually */
+.nook-intro .ni-eyebrow,.nook-intro .ni-line,.nook-intro .ni-suggestion,.nook-intro .ni-enter-btn{opacity:0}

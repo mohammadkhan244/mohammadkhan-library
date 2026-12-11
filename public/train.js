@@ -761,6 +761,7 @@ function toggleCarriage(s) {
     if (carriage.length >= 3) return;
     carriage.push(s);
   }
+  try { sessionStorage.setItem('nook-carriage', JSON.stringify(carriage.map(c => ({id: c.id, t: c.t, url: c.url})))); } catch(e) {}
   updateCarriagePanel();
   updateCarriageBar();
   renderStop();
@@ -1235,6 +1236,7 @@ function toggleJCarriage(piece) {
     if (jCarriage.length >= 3) return;
     jCarriage.push(piece);
   }
+  try { sessionStorage.setItem('nook-carriage', JSON.stringify(jCarriage.map(p => ({id: p.url, t: p.title, url: p.url})))); } catch(e) {}
   renderJourneyStop();
   updateJourneyCarriagePanel();
   updateJourneyCarriageBar();

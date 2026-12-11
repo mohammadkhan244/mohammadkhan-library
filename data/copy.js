@@ -31,4 +31,12 @@ export const copy = {
   libraryPill:      "Browse →",
   labSentence:      "See what I'm experimenting on: every tool and product I've built, laid out like film posters.",
   labPill:          "Peek inside →",
+
+  nook: {
+    eyebrow:          'THE READING NOOK',
+    lines:            ['Rain against the glass.', 'A lamp by the chair.', 'Something waiting to be read.'],
+    enterBtn:         'Enter your nook',
+    carriagePrompt:   'Start with a piece you picked up:',
+    suggestionPrompt: 'Start with this one:',
+  },
 };
