@@ -1,86 +1,146 @@
-/* Nook intro overlay — runs before nook.js; fades in copy, then hands off chosen piece */
+/* Nook intro overlay — runs before nook.js; shows 3 picks, hands off chosen piece */
 (function () {
   'use strict';
 
   var overlay = document.getElementById('nook-intro');
   if (!overlay) return;
 
-  // ── Strip stray ?tab= forwarded by the /library redirect ────────
+  // ── Strip stray ?tab= forwarded by the /library redirect ────────────────────
   if (new URLSearchParams(location.search).has('tab')) {
     history.replaceState({}, '', location.pathname + (location.hash || ''));
   }
 
-  // ── Skip conditions ──────────────────────────────────────────────
+  // ── Skip conditions ──────────────────────────────────────────────────────────
   var params = new URLSearchParams(location.search);
   if (params.get('enter') === '1') { overlay.remove(); return; }
   try { if (sessionStorage.getItem('nook-intro-seen')) { overlay.remove(); return; } } catch (e) {}
 
-  // ── Read data ────────────────────────────────────────────────────
+  // ── Make nook content inert behind the overlay ──────────────────────────────
+  var nookScene = document.querySelector('.nook-scene');
+  var nookTabs  = document.querySelector('.train-tabs.nook-tabs');
+  var nookToast = document.getElementById('nook-toast');
+  if (nookScene) { nookScene.setAttribute('aria-hidden', 'true'); nookScene.inert = true; }
+  if (nookTabs)  { nookTabs.setAttribute('aria-hidden', 'true');  nookTabs.inert  = true; }
+  if (nookToast) { nookToast.setAttribute('aria-hidden', 'true'); nookToast.inert = true; }
+
+  // ── Read server data ─────────────────────────────────────────────────────────
   var D = {};
   try { D = JSON.parse(document.getElementById('nook-data').textContent); } catch (e) {}
-  var eligible = D.eligible || [];
-  var initBook = D.initBook || null;
+  var eligible   = D.eligible   || [];
+  var initBook   = D.initBook   || null;
+  var introCards = D.introCards || [];
 
+  // ── Carriage override: replace card 0 with first carriage piece ─────────────
   var carriage = [];
   try { carriage = JSON.parse(sessionStorage.getItem('nook-carriage') || '[]'); } catch (e) {}
 
-  // ── Build suggestion area ────────────────────────────────────────
-  var suggEl = document.getElementById('ni-suggestion');
-  var chosenPiece = null;
-
-  if (suggEl) {
-    if (carriage.length > 0) {
-      var prompt = document.createElement('p');
-      prompt.className = 'ni-prompt';
-      prompt.textContent = 'Start with a piece you picked up:';
-
-      var chipsEl = document.createElement('div');
-      chipsEl.className = 'ni-chips';
-
-      carriage.forEach(function (item, idx) {
-        var btn = document.createElement('button');
-        btn.type = 'button';
-        btn.className = 'ni-chip' + (idx === 0 ? ' ni-chip--active' : '');
-        btn.textContent = item.t;
-        btn.addEventListener('click', function () {
-          chipsEl.querySelectorAll('.ni-chip').forEach(function (c) { c.classList.remove('ni-chip--active'); });
-          btn.classList.add('ni-chip--active');
-          chosenPiece = item;
-        });
-        chipsEl.appendChild(btn);
-        if (idx === 0) chosenPiece = item;
-      });
-
-      suggEl.appendChild(prompt);
-      suggEl.appendChild(chipsEl);
-    } else if (initBook) {
-      var prompt2 = document.createElement('p');
-      prompt2.className = 'ni-prompt';
-      prompt2.textContent = 'Start with this one:';
-
-      var titleEl = document.createElement('p');
-      titleEl.className = 'ni-suggestion-title';
-      titleEl.textContent = initBook.t;
-
-      suggEl.appendChild(prompt2);
-      suggEl.appendChild(titleEl);
-    }
+  var cardData = [];
+  if (carriage.length > 0 && introCards.length >= 2) {
+    var c0 = carriage[0];
+    cardData = [
+      { id: c0.id || c0.url, type: 'From your ride', genre: '', mins: null,
+        title: c0.t, url: c0.url, f: c0.f || '', wc: 0, call: 'FIC', fromRide: true },
+      introCards[0],
+      introCards[1],
+    ];
+  } else {
+    cardData = introCards.slice(0, 3);
   }
 
-  // ── Fade-in sequence ─────────────────────────────────────────────
+  // ── Build 3 radio cards ──────────────────────────────────────────────────────
+  var cardsEl    = document.getElementById('ni-cards');
+  var selectedIdx = 0;
+  var chosenCard  = cardData[0] || null;
+
+  function setSelected(idx) {
+    selectedIdx = idx;
+    chosenCard  = cardData[idx];
+    var cards = cardsEl ? Array.from(cardsEl.querySelectorAll('.ni-card')) : [];
+    cards.forEach(function (c, i) {
+      c.setAttribute('aria-checked', i === idx ? 'true' : 'false');
+      c.tabIndex = i === idx ? 0 : -1;
+    });
+  }
+
+  if (cardsEl && cardData.length > 0) {
+    cardData.forEach(function (card, idx) {
+      var div = document.createElement('div');
+      div.className = 'ni-card';
+      div.setAttribute('role', 'radio');
+      div.setAttribute('aria-checked', idx === 0 ? 'true' : 'false');
+      div.tabIndex = idx === 0 ? 0 : -1;
+
+      // Type line
+      var typeLine = '';
+      if (card.fromRide) {
+        typeLine = 'From your ride';
+      } else {
+        typeLine = card.type || 'Story';
+        if (card.genre) typeLine += ' · ' + card.genre;
+        if (card.mins)  typeLine += ' · ' + card.mins + ' min read';
+      }
+
+      var typeP = document.createElement('p');
+      typeP.className = 'ni-card-type';
+      typeP.textContent = typeLine;
+
+      var titleP = document.createElement('p');
+      titleP.className = 'ni-card-title';
+      titleP.textContent = card.title;
+
+      div.appendChild(typeP);
+      div.appendChild(titleP);
+
+      div.addEventListener('click', function () {
+        setSelected(idx);
+      });
+
+      div.addEventListener('keydown', function (e) {
+        if (e.key === 'Enter' || e.key === ' ') {
+          e.preventDefault();
+          setSelected(idx);
+          return;
+        }
+        var len = cardData.length;
+        if (e.key === 'ArrowDown' || e.key === 'ArrowRight') {
+          e.preventDefault();
+          var next = (idx + 1) % len;
+          setSelected(next);
+          cardsEl.querySelectorAll('.ni-card')[next].focus();
+        }
+        if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') {
+          e.preventDefault();
+          var prev = (idx - 1 + len) % len;
+          setSelected(prev);
+          cardsEl.querySelectorAll('.ni-card')[prev].focus();
+        }
+      });
+
+      cardsEl.appendChild(div);
+    });
+  }
+
+  // ── Fade-in sequence ─────────────────────────────────────────────────────────
   var enterBtn = document.getElementById('ni-enter');
-  var reduced = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+  var reduced  = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
 
   var fadeEls = [
     document.querySelector('.nook-intro .ni-eyebrow'),
   ].concat(
     Array.from(document.querySelectorAll('.nook-intro .ni-line')),
-    [suggEl, enterBtn]
+    [
+      document.querySelector('.nook-intro .ni-pick-label'),
+      cardsEl,
+      enterBtn,
+    ]
   ).filter(Boolean);
 
   if (reduced) {
     fadeEls.forEach(function (el) { el.style.opacity = '1'; });
-    if (enterBtn) enterBtn.focus();
+    // Focus first card immediately
+    var firstCard = cardsEl ? cardsEl.querySelector('.ni-card') : null;
+    if (firstCard) firstCard.focus();
+    else if (enterBtn) enterBtn.focus();
   } else {
     fadeEls.forEach(function (el) {
       el.style.transition = 'opacity 600ms';
@@ -88,35 +148,69 @@
     fadeEls.forEach(function (el, i) {
       setTimeout(function () {
         el.style.opacity = '1';
-        if (el === enterBtn) el.focus();
+        // Focus first card when cards fade in
+        if (el === cardsEl) {
+          var fc = cardsEl.querySelector('.ni-card');
+          if (fc) fc.focus();
+        }
       }, 200 + i * 400);
     });
   }
 
-  // ── Enter handler ────────────────────────────────────────────────
+  // ── Back logic (history.back if came from same site, else go home) ───────────
+  function goBack() {
+    var ref = document.referrer;
+    if (ref && ref.startsWith(location.origin + '/')) {
+      history.back();
+    } else {
+      location.href = '/';
+    }
+  }
+
+  var backBtn = document.getElementById('ni-back');
+  if (backBtn) backBtn.addEventListener('click', goBack);
+
+  // ── Escape = back (NOT enter) ────────────────────────────────────────────────
+  document.addEventListener('keydown', function kd(e) {
+    if (e.key === 'Escape') {
+      document.removeEventListener('keydown', kd);
+      goBack();
+    }
+  });
+
+  // ── Enter handler — only the "Enter your nook" button enters ─────────────────
   var entered = false;
   function enterNook() {
     if (entered) return;
     entered = true;
     try { sessionStorage.setItem('nook-intro-seen', '1'); } catch (e) {}
 
+    // Restore nook content accessibility
+    if (nookScene) { nookScene.removeAttribute('aria-hidden'); nookScene.inert = false; }
+    if (nookTabs)  { nookTabs.removeAttribute('aria-hidden');  nookTabs.inert  = false; }
+    if (nookToast) { nookToast.removeAttribute('aria-hidden'); nookToast.inert = false; }
+
     overlay.style.transition = 'opacity 350ms';
     overlay.style.opacity = '0';
 
     setTimeout(function () {
       overlay.remove();
-      // Switch to chosen piece if different from the server pick
-      if (chosenPiece && (!initBook || chosenPiece.url !== initBook.url)) {
-        var full = eligible.find(function (e) { return e.url === chosenPiece.url; });
-        var book = full || { id: chosenPiece.id || chosenPiece.url, t: chosenPiece.t, url: chosenPiece.url, f: '', wc: 0, excerpt: '' };
+      // Switch to chosen piece if different from the server-rendered pick
+      if (chosenCard && (!initBook || chosenCard.url !== initBook.url)) {
+        var full = eligible.find(function (e) { return e.url === chosenCard.url; });
+        var book = full || {
+          id:      chosenCard.id || chosenCard.url,
+          t:       chosenCard.title,
+          url:     chosenCard.url,
+          f:       chosenCard.f || '',
+          call:    chosenCard.call || 'FIC',
+          wc:      chosenCard.wc || 0,
+          excerpt: '',
+        };
         document.dispatchEvent(new CustomEvent('nook-pick', { detail: { book: book } }));
       }
     }, 360);
   }
 
   if (enterBtn) enterBtn.addEventListener('click', enterNook);
-
-  document.addEventListener('keydown', function kd(e) {
-    if (e.key === 'Escape') { document.removeEventListener('keydown', kd); enterNook(); }
-  });
 })();

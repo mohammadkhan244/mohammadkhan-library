@@ -513,7 +513,7 @@ body:has([data-nook]){background:#0d1829}
   padding:0 max(4vw,16px);min-height:52px;
   border-bottom:1px solid #40456a;
   background:#0d1829;
-  position:sticky;top:0;z-index:10;flex-shrink:0;
+  position:sticky;top:0;z-index:95;flex-shrink:0;
 }
 .nook-home{display:flex;align-items:center;gap:8px;text-decoration:none;flex-shrink:0;min-height:44px}
 .nook-home-name{font:600 17px 'Libre Franklin',system-ui,sans-serif;color:#f5ecc2}
@@ -1164,24 +1164,77 @@ body:has([data-nook]){background:#0d1829}
   .subscribe-pill-wrap{max-width:100%}
 }
 
-/* ── Nook intro overlay ── */
-.nook-intro{position:fixed;inset:0;z-index:90;background:rgba(10,12,20,.85);display:flex;align-items:center;justify-content:center;padding:24px}
-.ni-box{max-width:480px;width:100%;text-align:center}
-.ni-eyebrow{font:700 11px/1 'Libre Franklin',system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--signal);margin:0 0 32px}
-.ni-line{font:400 20px/1.6 'Libre Franklin',system-ui,sans-serif;color:#f5ecc2;margin:0 0 4px}
-.ni-suggestion{margin:28px 0 32px}
-.ni-prompt{font:600 13px/1.4 'Libre Franklin',system-ui,sans-serif;letter-spacing:.04em;color:rgba(245,236,194,.6);margin:0 0 12px;text-transform:uppercase}
-.ni-chips{display:flex;flex-wrap:wrap;gap:8px;justify-content:center}
-.ni-chip{min-height:44px;padding:8px 18px;border-radius:999px;border:1.5px solid rgba(245,236,194,.25);background:transparent;color:#f5ecc2;font:400 15px/1.4 'Libre Franklin',system-ui,sans-serif;cursor:pointer;transition:background 180ms,border-color 180ms;white-space:normal;text-align:center}
-.ni-chip:hover{background:rgba(245,236,194,.1);border-color:rgba(245,236,194,.5)}
-.ni-chip--active{background:rgba(245,236,194,.18);border-color:#f5ecc2}
-.ni-chip:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
-.ni-suggestion-title{font:600 17px/1.4 'Libre Franklin',system-ui,sans-serif;color:#f5ecc2;margin:4px 0 0}
-.ni-enter-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 32px;border-radius:999px;border:none;background:var(--signal);color:#fff;font:700 19px 'Libre Franklin',system-ui,sans-serif;cursor:pointer;transition:opacity 180ms}
-.ni-enter-btn:hover{opacity:.85}
-.ni-enter-btn:focus-visible{outline:2px solid var(--signal);outline-offset:3px}
-/* elements that nook-intro.js fades in individually */
-.nook-intro .ni-eyebrow,.nook-intro .ni-line,.nook-intro .ni-suggestion,.nook-intro .ni-enter-btn{opacity:0}
+/* ── Nook intro overlay ─────────────────────────────────────────────────────
+   Solid opaque screen (below nook-chrome which is z-index:95).
+   Default: dark (nook page is always Violet Night).
+   Override with [data-theme=light] for explicit light mode.
+   ──────────────────────────────────────────────────────────────────────────── */
+.nook-intro{position:fixed;inset:0;z-index:90;background:#111314;display:flex;align-items:center;justify-content:center;padding:24px;overflow-y:auto}
+[data-theme=light] .nook-intro{background:#f5ecc2}
+
+/* Panel */
+.ni-box{max-width:560px;width:100%;display:flex;flex-direction:column;align-items:center;text-align:center;background:#34454c;border-radius:16px;padding:32px;gap:0}
+[data-theme=light] .ni-box{background:#ebd3a2}
+
+/* Back button — top-left of panel, outlined, 44px, not signal colour */
+.ni-back-btn{align-self:flex-start;display:inline-flex;align-items:center;min-height:44px;padding:0 18px;border-radius:999px;border:1.5px solid rgba(245,236,194,.35);background:transparent;color:rgba(245,236,194,.75);font:500 14px 'Libre Franklin',system-ui,sans-serif;cursor:pointer;margin-bottom:20px;letter-spacing:.01em}
+.ni-back-btn:hover{border-color:rgba(245,236,194,.7);color:#f5ecc2}
+.ni-back-btn:focus-visible{outline:2px solid #f48067;outline-offset:2px}
+[data-theme=light] .ni-back-btn{border-color:rgba(17,19,20,.35);color:rgba(17,19,20,.75)}
+[data-theme=light] .ni-back-btn:hover{border-color:rgba(17,19,20,.7);color:#111314}
+
+/* Lamp icon */
+.ni-lamp{color:#b5b1d8;margin-bottom:20px}
+[data-theme=light] .ni-lamp{color:#8c7355}
+
+/* Eyebrow */
+.ni-eyebrow{font:700 11px/1 'Libre Franklin',system-ui,sans-serif;letter-spacing:.12em;text-transform:uppercase;color:#f48067;margin:0 0 20px}
+[data-theme=light] .ni-eyebrow{color:#ae5224}
+
+/* Lines */
+.ni-line{font:400 18px/1.65 'Libre Franklin',system-ui,sans-serif;color:#f5ecc2;margin:0 0 4px;max-width:44ch}
+.ni-line:last-of-type{margin-bottom:0}
+[data-theme=light] .ni-line{color:#111314}
+
+/* Pick label */
+.ni-pick-label{font:600 12px/1.4 'Libre Franklin',system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:rgba(245,236,194,.55);margin:28px 0 12px;width:100%}
+[data-theme=light] .ni-pick-label{color:rgba(17,19,20,.55)}
+
+/* Cards container */
+.ni-cards{display:flex;flex-direction:column;gap:10px;width:100%;margin-bottom:28px}
+
+/* Individual radio card */
+.ni-card{display:flex;flex-direction:column;gap:5px;padding:14px 18px;border-radius:10px;border:1.5px solid rgba(245,236,194,.18);background:transparent;color:#f5ecc2;cursor:pointer;min-height:44px;text-align:left;outline:none}
+.ni-card:hover{border-color:rgba(245,236,194,.4);background:rgba(245,236,194,.04)}
+.ni-card[aria-checked=true]{border-color:#f5ecc2;background:rgba(245,236,194,.1)}
+.ni-card:focus-visible{outline:2px solid #f48067;outline-offset:2px}
+[data-theme=light] .ni-card{border-color:rgba(17,19,20,.18);color:#111314}
+[data-theme=light] .ni-card:hover{border-color:rgba(17,19,20,.4);background:rgba(17,19,20,.04)}
+[data-theme=light] .ni-card[aria-checked=true]{border-color:#111314;background:rgba(17,19,20,.08)}
+
+.ni-card-type{font:500 12px/1.4 'Libre Franklin',system-ui,sans-serif;letter-spacing:.03em;color:rgba(245,236,194,.55);margin:0}
+.ni-card-title{font:600 15px/1.45 'Libre Franklin',system-ui,sans-serif;color:#f5ecc2;margin:0}
+[data-theme=light] .ni-card-type{color:rgba(17,19,20,.55)}
+[data-theme=light] .ni-card-title{color:#111314}
+
+/* Enter button — signal colour, the one CTA */
+.ni-enter-btn{display:inline-flex;align-items:center;justify-content:center;min-height:44px;padding:10px 32px;border-radius:999px;border:none;background:#f48067;color:#111314;font:700 17px 'Libre Franklin',system-ui,sans-serif;cursor:pointer;transition:opacity 180ms;margin-top:4px}
+.ni-enter-btn:hover{opacity:.88}
+.ni-enter-btn:focus-visible{outline:2px solid #f48067;outline-offset:3px}
+
+/* Fade-in: nook-intro.js sets opacity:1 on these one by one */
+.nook-intro .ni-eyebrow,
+.nook-intro .ni-line,
+.nook-intro .ni-pick-label,
+.nook-intro .ni-cards,
+.nook-intro .ni-enter-btn{opacity:0}
+
+/* Leave the nook — outlined, 44px, in nook-chrome */
+.nk-leave-btn{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid #40456a;background:transparent;color:#b5b1d8;font:500 13px 'Libre Franklin',system-ui,sans-serif;cursor:pointer;flex-shrink:0;white-space:nowrap}
+.nk-leave-btn:hover{border-color:#b5b1d8;color:#f5ecc2}
+.nk-leave-btn:focus-visible{outline:2px solid #f48067;outline-offset:2px}
+@media(max-width:700px){.nk-leave-btn{font-size:12px;padding:0 12px}}
+@media(max-width:400px){.nk-leave-btn span{display:none}}
 
 /* ── Nav active pill ───────────────────────────────────────────
    Active = fully-rounded pill. Hover/focus = 1px inset border.

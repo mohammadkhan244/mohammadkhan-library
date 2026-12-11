@@ -33,10 +33,14 @@ export const copy = {
   labPill:          "Peek inside →",
 
   nook: {
-    eyebrow:          'THE READING NOOK',
-    lines:            ['Rain against the glass.', 'A lamp by the chair.', 'Something waiting to be read.'],
-    enterBtn:         'Enter your nook',
-    carriagePrompt:   'Start with a piece you picked up:',
-    suggestionPrompt: 'Start with this one:',
+    eyebrow:   'THE READING NOOK',
+    lines:     [
+      'A place to read, work or unwind.',
+      'Rain at the window and a lamp by the chair. Add music if you like.',
+    ],
+    enterBtn:  'Enter your nook',
+    pickLabel: 'Pick something to read',
+    backBtn:   '← Back',
+    leaveBtn:  'Leave the nook',
   },
 };

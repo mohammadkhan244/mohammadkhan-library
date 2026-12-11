@@ -156,4 +156,14 @@
   document.addEventListener('nook-pick', e => {
     if (e.detail?.book) renderBook(e.detail.book);
   });
+
+  // ── Leave the nook button ────────────────────────────────────────
+  document.getElementById('nook-leave')?.addEventListener('click', () => {
+    const ref = document.referrer;
+    if (ref && ref.startsWith(location.origin + '/')) {
+      history.back();
+    } else {
+      location.href = '/';
+    }
+  });
 })();
