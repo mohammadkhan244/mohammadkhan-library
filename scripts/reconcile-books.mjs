@@ -57,19 +57,29 @@ async function queryAll(id) {
   return out;
 }
 
-const norm  = s => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
-const text  = p => (p?.title || p?.rich_text || []).map(t => t.plain_text).join('');
-const num   = p => p?.number ?? 0;
+const norm     = s => (s || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+// Strip subtitle (everything after first ": " or " — " or " - ") then normalise.
+const normBase = s => norm((s || '').replace(/\s*[:—]\s+.+$|\s+-\s+.+$/, ''));
+const text     = p => (p?.title || p?.rich_text || []).map(t => t.plain_text).join('');
+const num      = p => p?.number ?? 0;
 
-// Returns true when two normalised titles should be considered the same book.
-// Handles Notion's ~90-char hard truncation by comparing only the shared prefix
-// when both sides are ≥50 normalised chars.
+// Three-layer title match:
+//   1. Full normalised title (strips punctuation, lowercase)
+//   2. Prefix match for ≥50-char titles (Notion ~90-char truncation)
+//   3. Base-title match (strip subtitles after : or —), minimum 4 chars
 function titlesMatch(a, b) {
   const na = norm(a), nb = norm(b);
-  if (na === nb) return true;
-  if (na.length < 50 || nb.length < 50) return false;
-  const minLen = Math.min(na.length, nb.length);
-  return na.slice(0, minLen) === nb.slice(0, minLen);
+  if (na === nb) return true;                                   // layer 1: exact
+
+  if (na.length >= 50 && nb.length >= 50) {                    // layer 2: prefix
+    const minLen = Math.min(na.length, nb.length);
+    if (na.slice(0, minLen) === nb.slice(0, minLen)) return true;
+  }
+
+  const ba = normBase(a), bb = normBase(b);                    // layer 3: base title
+  if (ba.length >= 4 && ba === bb) return true;
+
+  return false;
 }
 
 // Collect duplicate entries within one list (same normalised title appears >1×).
@@ -102,31 +112,40 @@ const notionBooks = pages.map(pg => {
 
 const staticBooks = JSON.parse(readFileSync(join(ROOT, 'data', 'books.json'), 'utf8'));
 
-console.log(`Notion: ${notionBooks.length}  |  books.json: ${staticBooks.length}\n`);
+// Deduplicate books.json in-memory (keep first occurrence of each normalised title).
+// Duplicates are reported separately; matching against Notion uses unique titles only.
+const seenNorm = new Set();
+const uniqueStatic = [];    // first-occurrence-only list for matching
+const dupIndices   = new Set(); // indices of subsequent duplicates
+for (let i = 0; i < staticBooks.length; i++) {
+  const key = norm(staticBooks[i].title);
+  if (seenNorm.has(key)) { dupIndices.add(i); } else { seenNorm.add(key); uniqueStatic.push({ ...staticBooks[i], _origIdx: i }); }
+}
+
+console.log(`Notion: ${notionBooks.length}  |  books.json: ${staticBooks.length} (${uniqueStatic.length} unique)\n`);
 
 // ── Match ─────────────────────────────────────────────────────────────────────
-// For each Notion book, find its best match in books.json (or null).
-const matched = new Set();   // indices into staticBooks that have a Notion match
+// Match against unique books.json entries only.
+const matched = new Set();   // indices into uniqueStatic that have a Notion match
 const onlyInNotion  = [];
-const probableMatch = [];    // matched via prefix — flag for review
+const nonExactMatch = [];    // matched via prefix/base — flag for review
 
 for (const nb of notionBooks) {
   let found = false;
-  for (let i = 0; i < staticBooks.length; i++) {
+  // Layer 1: exact
+  for (let i = 0; i < uniqueStatic.length; i++) {
     if (matched.has(i)) continue;
-    const sb = staticBooks[i];
-    const na = norm(nb.title), ns = norm(sb.title);
-    if (na === ns) {
+    if (norm(nb.title) === norm(uniqueStatic[i].title)) {
       matched.add(i); found = true; break;
     }
   }
   if (!found) {
-    // Try prefix / truncation match
-    for (let i = 0; i < staticBooks.length; i++) {
+    // Layers 2 & 3: prefix / base-title
+    for (let i = 0; i < uniqueStatic.length; i++) {
       if (matched.has(i)) continue;
-      if (titlesMatch(nb.title, staticBooks[i].title)) {
+      if (titlesMatch(nb.title, uniqueStatic[i].title)) {
         matched.add(i); found = true;
-        probableMatch.push({ notion: nb.title, static: staticBooks[i].title });
+        nonExactMatch.push({ notion: nb.title, static: uniqueStatic[i].title });
         break;
       }
     }
@@ -134,7 +153,7 @@ for (const nb of notionBooks) {
   if (!found) onlyInNotion.push(nb);
 }
 
-const onlyInStatic = staticBooks.filter((_, i) => !matched.has(i));
+const onlyInStatic = uniqueStatic.filter((_, i) => !matched.has(i));
 
 // ── Duplicates ────────────────────────────────────────────────────────────────
 const notionDups  = findDuplicates(notionBooks,  b => b.title);
@@ -150,9 +169,9 @@ const lines = [
   ``,
   `## Counts`,
   `- Notion: **${notionBooks.length}** books`,
-  `- books.json: **${staticBooks.length}** books`,
-  `- Net diff: **${notionBooks.length - staticBooks.length}** (Notion has more)`,
-  `- Matched (exact + prefix): **${notionBooks.length - onlyInNotion.length}** pairs`,
+  `- books.json: **${staticBooks.length}** entries (${uniqueStatic.length} unique titles)`,
+  `- Net diff (Notion vs unique static): **${notionBooks.length - uniqueStatic.length}**`,
+  `- Matched: **${notionBooks.length - onlyInNotion.length}** pairs`,
   ``,
   `## (a) In Notion but not books.json (${onlyInNotion.length})`,
   ``,
@@ -174,9 +193,9 @@ const lines = [
   ...Object.values(staticDups).flatMap(group =>
     [`**${group[0].title}** (${group.length}×)`, ...group.map(b => `  - "${b.title}" — ${b.authors || '—'}`), ``]
   ),
-  `## Prefix matches (review for accuracy) (${probableMatch.length})`,
+  `## Non-exact matches (review for accuracy) (${nonExactMatch.length})`,
   ``,
-  ...probableMatch.map(m => `- Notion: "${m.notion}"\n  books.json: "${m.static}"`),
+  ...nonExactMatch.map(m => `- Notion: "${m.notion}"\n  books.json: "${m.static}"`),
   ``,
   `## Word-count / page coverage`,
   `${wcCoverage} of ${notionBooks.length} Notion books have wc or pages > 0 (${Math.round(wcCoverage / notionBooks.length * 100)}%)`,
