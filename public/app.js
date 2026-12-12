@@ -169,7 +169,7 @@ const made = [
   ...posts.map(p =>   ({ k: 'Newsletter',  d: p.d, t: p.t, id: p.id, url: p.url })),
   ...tools.map(t =>   ({ k: 'Tool',        d: t.d, t: t.t, id: t.id, url: t.url })),
   ...projects.map(p => ({ k: 'Project',   d: p.d, t: p.t, id: p.id, url: '#' + p.id })),
-];
+].filter(m => !!m.d);
 const wk = d => { const x = new Date(d + 'T12:00'), j = new Date(x.getFullYear(), 0, 1, 12); return [x.getFullYear(), Math.min(52, Math.floor((x - j) / 864e5 / 7))]; };
 const mon = d => { const x = new Date(d + 'T12:00'); x.setDate(x.getDate() - ((x.getDay() + 6) % 7)); return x.toISOString().slice(0, 10); };
 let kind = '', selCell = '';
@@ -412,7 +412,7 @@ function renderBookSpines(r) {
     shelves = buildBookShelvesByTheme(r);
   } else {
     const byYear = {};
-    for (const b of r) { const yr = b.yr || 'Other'; (byYear[yr] ??= []).push(b); }
+    for (const b of r) { const yr = b.yr || 'Undated'; (byYear[yr] ??= []).push(b); }
     shelves = Object.entries(byYear).sort((a, b) => b[0].localeCompare(a[0])).map(([yr, yb]) =>
       `<div class="shelf-section"><div class="shelf-name">${esc(yr)}</div><div class="shelf-row">${yb.map(bookSpineEl).join('')}</div><div class="shelf-plank"></div></div>`
     ).join('');

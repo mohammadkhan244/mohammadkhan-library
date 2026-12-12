@@ -73,10 +73,38 @@ async function checkPage(page, route, viewport, theme, screenshotName) {
     scrollW:  document.documentElement.scrollWidth,
     clientW:  document.documentElement.clientWidth,
   }));
-  // Allow up to 8px difference to absorb scrollbar-width / sub-pixel rounding
-  if (scrollW > clientW + 8) {
-    flag(route, viewport, theme, 'OVERFLOW',
-      `scrollWidth ${scrollW}px > clientWidth ${clientW}px (extra ${scrollW - clientW}px)`);
+  // Only flag when the page can actually be scrolled horizontally (body{overflow-x:hidden}
+  // prevents user-visible scroll but scrollWidth may still report larger value).
+  if (scrollW > clientW + 2) {
+    const { canScroll, culprit } = await page.evaluate(() => {
+      const before = document.documentElement.scrollLeft;
+      document.documentElement.scrollLeft = 10;
+      const canScroll = document.documentElement.scrollLeft > 0;
+      document.documentElement.scrollLeft = before;
+
+      // Find element whose right edge truly exceeds the viewport.
+      const vw = window.innerWidth;
+      let worst = null, worstOver = 0;
+      for (const el of document.querySelectorAll('*')) {
+        const r = el.getBoundingClientRect();
+        const over = r.right - vw;
+        if (over > worstOver) { worstOver = over; worst = el; }
+      }
+      let culprit = 'unknown';
+      if (worst) {
+        const tag = worst.tagName.toLowerCase();
+        const id  = worst.id ? '#' + worst.id : '';
+        const cls = worst.className && typeof worst.className === 'string'
+          ? '.' + worst.className.trim().split(/\s+/).slice(0, 2).join('.') : '';
+        culprit = `${tag}${id}${cls} right=${Math.round(worst.getBoundingClientRect().right)}px`;
+      }
+      return { canScroll, culprit };
+    });
+    if (canScroll) {
+      flag(route, viewport, theme, 'OVERFLOW',
+        `scrollWidth ${scrollW}px > clientWidth ${clientW}px (+${scrollW - clientW}px) — culprit: ${culprit}`);
+    }
+    // else: phantom overflow (body{overflow-x:hidden} prevents actual scroll)
   }
 
   // ── 2. Tap targets < 44px ───────────────────────────────────────────────────
@@ -87,6 +115,8 @@ async function checkPage(page, route, viewport, theme, screenshotName) {
     for (const el of document.querySelectorAll(sel)) {
       if (el.closest('[aria-hidden="true"]')) continue;
       if (el.classList.contains('sr-only')) continue;
+      // Tracker heatmap cells are intentionally 2×2px — skip them
+      if (el.closest('#grid')) continue;
       const cs = getComputedStyle(el);
       if (cs.display === 'none' || cs.visibility === 'hidden') continue;
       const r = el.getBoundingClientRect();
