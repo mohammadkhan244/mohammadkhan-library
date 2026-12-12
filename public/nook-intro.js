@@ -13,7 +13,6 @@
   // ── Skip conditions ──────────────────────────────────────────────────────────
   var params = new URLSearchParams(location.search);
   if (params.get('enter') === '1') { overlay.remove(); return; }
-  try { if (sessionStorage.getItem('nook-intro-seen')) { overlay.remove(); return; } } catch (e) {}
 
   // ── Make nook content inert behind the overlay ──────────────────────────────
   var nookScene = document.querySelector('.nook-scene');
@@ -121,8 +120,9 @@
   }
 
   // ── Fade-in sequence ─────────────────────────────────────────────────────────
-  var enterBtn = document.getElementById('ni-enter');
-  var reduced  = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+  var enterBtn  = document.getElementById('ni-enter');
+  var rainBtn   = document.getElementById('ni-rain');
+  var reduced   = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
 
   var fadeEls = [
     document.querySelector('.nook-intro .ni-eyebrow'),
@@ -132,6 +132,9 @@
       document.querySelector('.nook-intro .ni-pick-label'),
       cardsEl,
       enterBtn,
+      document.querySelector('.nook-intro .ni-divider'),
+      rainBtn,
+      document.querySelector('.nook-intro .ni-rain-note'),
     ]
   ).filter(Boolean);
 
@@ -178,12 +181,12 @@
     }
   });
 
-  // ── Enter handler — only the "Enter your nook" button enters ─────────────────
-  var entered = false;
+  // ── Enter / rain-mode handlers ───────────────────────────────────────────────
+  var entered       = false;
+  var rainOnlyActive = false;
   function enterNook() {
-    if (entered) return;
+    if (entered || rainOnlyActive) return;
     entered = true;
-    try { sessionStorage.setItem('nook-intro-seen', '1'); } catch (e) {}
 
     // Restore nook content accessibility
     if (nookScene) { nookScene.removeAttribute('aria-hidden'); nookScene.inert = false; }
@@ -214,4 +217,60 @@
   }
 
   if (enterBtn) enterBtn.addEventListener('click', enterNook);
+
+  // ── Rain-only mode ───────────────────────────────────────────────────────────
+  function enterRainMode() {
+    if (entered || rainOnlyActive) return;
+    rainOnlyActive = true;
+
+    if (nookScene) { nookScene.removeAttribute('aria-hidden'); nookScene.inert = false; }
+    if (nookTabs)  { nookTabs.removeAttribute('aria-hidden');  nookTabs.inert  = false; }
+    if (nookToast) { nookToast.removeAttribute('aria-hidden'); nookToast.inert = false; }
+
+    overlay.style.transition = 'opacity 350ms';
+    overlay.style.opacity = '0';
+    setTimeout(function () { overlay.hidden = true; }, 360);
+
+    var nookEl = document.querySelector('[data-nook]');
+    if (nookEl) nookEl.setAttribute('data-rain-only', '');
+
+    document.addEventListener('keydown', function rainEsc(e) {
+      if (e.key === 'Escape') {
+        document.removeEventListener('keydown', rainEsc);
+        returnToIntro();
+      }
+    });
+  }
+
+  function returnToIntro() {
+    if (!rainOnlyActive) return;
+    rainOnlyActive = false;
+
+    var nookEl = document.querySelector('[data-nook]');
+    if (nookEl) nookEl.removeAttribute('data-rain-only');
+
+    overlay.hidden = false;
+    overlay.style.opacity = '0';
+    requestAnimationFrame(function () {
+      overlay.style.transition = 'opacity 350ms';
+      overlay.style.opacity = '1';
+    });
+
+    if (nookScene) { nookScene.setAttribute('aria-hidden', 'true'); nookScene.inert = true; }
+    if (nookTabs)  { nookTabs.setAttribute('aria-hidden', 'true');  nookTabs.inert  = true; }
+    if (nookToast) { nookToast.setAttribute('aria-hidden', 'true'); nookToast.inert = true; }
+  }
+
+  if (rainBtn) rainBtn.addEventListener('click', enterRainMode);
+
+  // Intercept the nook leave button while in rain-only mode (listener added before nook.js)
+  var leaveBtn = document.getElementById('nook-leave');
+  if (leaveBtn) {
+    leaveBtn.addEventListener('click', function (e) {
+      if (rainOnlyActive) {
+        e.stopImmediatePropagation();
+        returnToIntro();
+      }
+    });
+  }
 })();

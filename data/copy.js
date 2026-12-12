@@ -38,9 +38,11 @@ export const copy = {
       'A place to read, work or unwind.',
       'Rain at the window and a lamp by the chair. Add music if you like.',
     ],
-    enterBtn:  'Enter your nook',
+    enterBtn:  'Pick something to read →',
     pickLabel: 'Pick something to read',
     backBtn:   '← Back',
     leaveBtn:  'Leave the nook',
+    rainBtn:   'Just sit in the rain',
+    rainNote:  'Bring your own book.',
   },
 };

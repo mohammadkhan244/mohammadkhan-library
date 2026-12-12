@@ -141,23 +141,6 @@
     if (actionsEl) {
       actionsEl.innerHTML = '';
 
-      if (item.url) {
-        var srcLabel = item.type === 'post'
-          ? 'Read the original on Substack'
-          : 'Open in Notion';
-        var srcBtn = document.createElement('a');
-        srcBtn.href = item.url;
-        srcBtn.target = '_blank';
-        srcBtn.rel = 'noopener noreferrer';
-        srcBtn.className = 'reader-btn reader-btn--secondary';
-        srcBtn.textContent = srcLabel;
-        var srcSr = document.createElement('span');
-        srcSr.className = 'sr-only';
-        srcSr.textContent = ' (opens in a new tab)';
-        srcBtn.appendChild(srcSr);
-        actionsEl.appendChild(srcBtn);
-      }
-
       /* Copy link copies the external canonical URL */
       var copyBtn = document.createElement('button');
       copyBtn.className = 'sh reader-copy-btn';
@@ -169,6 +152,25 @@
           .catch(function () { toast(copyUrl); });
       };
       actionsEl.appendChild(copyBtn);
+    }
+
+    /* Fallback helper: adds external-link button to actionsEl when body can't render */
+    function addFallbackLink() {
+      if (!actionsEl || !item.url) return;
+      var already = actionsEl.querySelector('.reader-btn--secondary');
+      if (already) return;
+      var srcLabel = item.type === 'post' ? 'Read the original on Substack' : 'Open in Notion';
+      var srcBtn = document.createElement('a');
+      srcBtn.href = item.url;
+      srcBtn.target = '_blank';
+      srcBtn.rel = 'noopener noreferrer';
+      srcBtn.className = 'reader-btn reader-btn--secondary';
+      srcBtn.textContent = srcLabel;
+      var srcSr = document.createElement('span');
+      srcSr.className = 'sr-only';
+      srcSr.textContent = ' (opens in a new tab)';
+      srcBtn.appendChild(srcSr);
+      actionsEl.insertBefore(srcBtn, actionsEl.firstChild);
     }
 
     /* Show panel */
@@ -192,6 +194,7 @@
             var fallP = document.createElement('p');
             fallP.textContent = 'Full text not available inline.';
             bodyEl.appendChild(fallP);
+            addFallbackLink();
           } else {
             renderBodyNodes(data.body, bodyEl);
           }
@@ -201,15 +204,8 @@
           bodyEl.innerHTML = '';
           var errP = document.createElement('p');
           errP.textContent = 'Could not load. ';
-          if (item.url) {
-            var errA = document.createElement('a');
-            errA.href = item.url;
-            errA.target = '_blank';
-            errA.rel = 'noopener noreferrer';
-            errA.textContent = item.type === 'post' ? 'Read on Substack' : 'Open in Notion';
-            errP.appendChild(errA);
-          }
           bodyEl.appendChild(errP);
+          addFallbackLink();
         });
     }
   }

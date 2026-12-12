@@ -214,6 +214,92 @@ async function checkPage(page, route, viewport, theme, screenshotName) {
       `${tabOverlap.items.length} element(s) hidden behind tab bar at y=${tabOverlap.tabTop}px: ${tabOverlap.items.join(', ')}`);
   }
 
+  // ── 7. Active-tab pill: tab matching current URL must have aria-current ────────
+  const activePill = await page.evaluate(() => {
+    const tabs = document.querySelector('.train-tabs, .fd-tabs');
+    if (!tabs) return null;
+    if (getComputedStyle(tabs).display === 'none') return null;
+    const links = [...tabs.querySelectorAll('a[href]')];
+    const path  = location.pathname;
+    // Find the link whose href matches the current page path
+    const match = links.find(a => a.getAttribute('href') === path);
+    if (!match) return null; // current page not in tab bar — no requirement
+    if (!match.hasAttribute('aria-current')) {
+      return { missing: true, href: match.getAttribute('href') };
+    }
+    const r    = match.getBoundingClientRect();
+    const tabR = tabs.getBoundingClientRect();
+    if (r.top < tabR.top - 4 || r.bottom > tabR.bottom + 4) {
+      return { mispositioned: true, detail: `active tab (${path}) rect (${Math.round(r.top)}–${Math.round(r.bottom)}) vs tabs bar (${Math.round(tabR.top)}–${Math.round(tabR.bottom)})` };
+    }
+    return null;
+  });
+  if (activePill?.missing)        flag(route, viewport, theme, 'PILL_MISSING', `a[href="${activePill.href}"] in tabs has no aria-current`);
+  if (activePill?.mispositioned)  flag(route, viewport, theme, 'PILL_MISPOSITIONED', activePill.detail);
+
+  // ── 8. Chart/card child overflow (child.right > parent.right) ───────────────
+  const childOverflows = await page.evaluate(() => {
+    const results = [];
+    for (const c of document.querySelectorAll('.chart, .card')) {
+      const cr = c.getBoundingClientRect();
+      for (const child of c.children) {
+        const childR = child.getBoundingClientRect();
+        if (childR.right > cr.right + 2) {
+          results.push({
+            tag: child.tagName,
+            cls: (child.className + '').trim().slice(0, 60),
+            over: Math.round(childR.right - cr.right),
+          });
+        }
+      }
+    }
+    return results.slice(0, 8);
+  });
+  for (const f of childOverflows) {
+    flag(route, viewport, theme, 'CHILD_OVERFLOW',
+      `<${f.tag} class="${f.cls}"> extends ${f.over}px past parent right edge`);
+  }
+
+  // ── 9. Bottom sheet: last button above tab bar ───────────────────────────────
+  const sheetBtnCheck = await page.evaluate(() => {
+    const tabBar = document.querySelector('.train-tabs, .fd-tabs');
+    if (!tabBar || getComputedStyle(tabBar).display === 'none') return [];
+    const tabTop = tabBar.getBoundingClientRect().top;
+    const findings = [];
+    for (const sel of ['.spine-panel', '.reader-sheet', '.combine-inner', '.share-inner']) {
+      const sheet = document.querySelector(sel);
+      if (!sheet) continue;
+      if (sheet.hidden || sheet.closest('[hidden]')) continue;
+      if (getComputedStyle(sheet).display === 'none') continue;
+      const btns = sheet.querySelectorAll('button, a[href], input:not([type=hidden])');
+      if (!btns.length) continue;
+      const last = btns[btns.length - 1];
+      const r = last.getBoundingClientRect();
+      if (r.bottom > tabTop) {
+        findings.push({ sel, label: (last.textContent || last.getAttribute('aria-label') || '').trim().slice(0, 40), overBy: Math.round(r.bottom - tabTop) });
+      }
+    }
+    return findings;
+  });
+  for (const f of sheetBtnCheck) {
+    flag(route, viewport, theme, 'SHEET_BTN_BEHIND_TAB',
+      `${f.sel}: last button "${f.label}" is ${f.overBy}px below tab bar top`);
+  }
+
+  // ── 10. Gap between stop card and "Out the window" ≥ 24px ───────────────────
+  const stopGap = await page.evaluate(() => {
+    const stop = document.querySelector('#current-stop');
+    const ow   = document.querySelector('#out-window');
+    if (!stop || !ow) return null;
+    if (!stop.children.length || !ow.children.length) return null; // lobby mode
+    const stopR = stop.getBoundingClientRect();
+    const owR   = ow.getBoundingClientRect();
+    const gap   = Math.round(owR.top - stopR.bottom);
+    return gap < 24 ? { gap } : null;
+  });
+  if (stopGap) flag(route, viewport, theme, 'STOP_OW_GAP',
+    `Gap between #current-stop and #out-window is ${stopGap.gap}px (need ≥24px)`);
+
   // ── Screenshot (viewport, not full-page) ────────────────────────────────────
   // Scroll back to top for a consistent screenshot.
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -293,7 +379,7 @@ const lines = [
 if (findings.length === 0) {
   lines.push('All checks passed. ✓');
 } else {
-  const ORDER = ['OVERFLOW', 'TAP_TARGET', 'TAB_OVERLAP', 'CLIPPED_TEXT', 'IMG_NO_ALT', 'CONSOLE_ERROR'];
+  const ORDER = ['OVERFLOW', 'TAP_TARGET', 'TAB_OVERLAP', 'PILL_MISSING', 'PILL_MISPOSITIONED', 'CHILD_OVERFLOW', 'SHEET_BTN_BEHIND_TAB', 'STOP_OW_GAP', 'CLIPPED_TEXT', 'IMG_NO_ALT', 'CONSOLE_ERROR'];
   const byType = {};
   for (const f of findings) (byType[f.type] = byType[f.type] ?? []).push(f);
 

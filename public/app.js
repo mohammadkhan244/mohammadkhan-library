@@ -228,6 +228,9 @@ document.querySelector('.trk-hd .seg').addEventListener('click', e => {
 });
 
 /* ── Charts ── */
+const PLURAL_MAP = { 'Short Story':'Short Stories','Essay':'Essays','Screenplay':'Screenplays','Poem':'Poems','Memoir':'Memoirs','Rap':'Raps','Story':'Stories' };
+const pluralFmt = s => PLURAL_MAP[s] || s + 's';
+
 function barChart(title, rows, fmtVal, takeaway) {
   if (!rows.length || rows.every(r => !r.val))
     return `<div class="chart"><h4>${esc(title)}</h4><p class="chart-empty">No data yet — available once word counts are synced from Notion.</p></div>`;
@@ -251,7 +254,7 @@ function renderCharts() {
   const fmtRows = Object.entries(byFmt).sort((a, b) => b[1] - a[1]).map(([label, val]) => ({ label, val }));
   const topFmt = fmtRows[0];
   const c1 = barChart('Stories by format', fmtRows, n => String(n),
-    topFmt ? `${topFmt.label}s make up ${Math.round(topFmt.val / ss.length * 100)}% of all ${ss.length} stories.` : '');
+    topFmt ? `${pluralFmt(topFmt.label)} make up ${Math.round(topFmt.val / ss.length * 100)}% of all ${ss.length} stories.` : '');
 
   /* 2. words by format */
   const wByFmt = {};
@@ -260,7 +263,7 @@ function renderCharts() {
   const topWFmt = wFmtRows[0];
   const totalW = wFmtRows.reduce((s, r) => s + r.val, 0);
   const c2 = barChart('Words by format', wFmtRows, loc,
-    topWFmt && totalW ? `${topWFmt.label}s account for ${Math.round(topWFmt.val / totalW * 100)}% of all words written.` : '');
+    topWFmt && totalW ? `${pluralFmt(topWFmt.label)} account for ${Math.round(topWFmt.val / totalW * 100)}% of all words written.` : '');
 
   /* 3. words per year */
   const wByYr = {};
@@ -738,7 +741,7 @@ function go() {
     view = tab === 'stories' ? 'shelf' : (view === 'shelf' && tab !== 'writing') ? 'gallery' : view;
     closeSpinePanel();
   }
-  document.querySelectorAll('nav a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + tab));
+  document.querySelectorAll('.in a').forEach(a => a.toggleAttribute('aria-current', a.getAttribute('href') === '#' + tab));
   const viewToggle = $('vg').closest('.seg');
   viewToggle.style.display = tab === 'bookshelf' ? 'none' : '';
   setView(view);

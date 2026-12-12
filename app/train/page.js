@@ -3,6 +3,7 @@ import { getLibrary, getJourneys } from '../../lib/notion';
 import { classifyTowns, TOWNS } from '../../lib/towns';
 import questions from '../../data/questions-train.json';
 import journeyQs from '../../data/questions.json';
+import threadQs from '../../data/thread-questions.json';
 import { copy } from '../../data/copy';
 import ReaderPanel from '../../components/ReaderPanel';
 
@@ -132,6 +133,7 @@ export default async function TrainPage() {
         t: s.t, w: s.w, f: s.f, wc: s.wc || 0, d: s.d,
         url: s.url, aw: s.aw || '', fav: s.fav || false,
         nid: s.nid, readOnSite: s.readOnSite || false,
+        thread: s.thread || [],
         towns,
       };
     })
@@ -145,6 +147,7 @@ export default async function TrainPage() {
     ),
     journeys:         enrichedJourneys.length >= 3 ? enrichedJourneys : [],
     journeyQuestions: journeyQs,
+    threadQuestions:  threadQs,
     trainCopy:        copy.train,
   };
   const json = JSON.stringify(trainData).replace(/</g, '\\u003c');
@@ -218,9 +221,10 @@ export default async function TrainPage() {
           <div className="ride-layout">
             <div className="ride-main">
               <div id="current-stop" />
+              <div id="journey-q-card" />
               <div id="out-window" />
               <div className="next-dep-wrap" id="next-dep-wrap">
-                <p className="section-label">Next departures</p>
+                <p className="section-label">Or change trains</p>
                 <div className="next-departures" id="next-departures" />
               </div>
             </div>

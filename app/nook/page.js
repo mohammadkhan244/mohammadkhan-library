@@ -242,6 +242,9 @@ export default async function NookPage() {
           <div className="ni-cards" role="radiogroup" aria-label={nookCopy.pickLabel} id="ni-cards" />
 
           <button type="button" className="ni-enter-btn" id="ni-enter">{nookCopy.enterBtn}</button>
+          <div className="ni-divider" aria-hidden="true">or</div>
+          <button type="button" className="ni-rain-btn" id="ni-rain">{nookCopy.rainBtn}</button>
+          <p className="ni-rain-note">{nookCopy.rainNote}</p>
         </div>
       </div>
 
