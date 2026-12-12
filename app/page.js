@@ -1,6 +1,5 @@
 import Script from 'next/script';
 import { getLibrary, getNotionBooks, getJourneys } from '../lib/notion';
-import HeroScene from '../components/HeroScene';
 import HeroLine from '../components/HeroLine';
 import ReaderPanel from '../components/ReaderPanel';
 import { copy } from '../data/copy';
@@ -351,25 +350,21 @@ export default async function FrontDoor() {
       {siteData.subscribers != null && (
         <div id="welcome-overlay" className="welcome-overlay" role="dialog" aria-modal="true" aria-labelledby="welcome-h1">
           <p className="welcome-label">Mohammad Khan · Library</p>
-          <div className="welcome-layout">
-            <div className="welcome-art" aria-hidden="true">
-              <HeroScene />
+          {/* PORTRAIT SLOT: add photo here later */}
+          <div className="welcome-text">
+            <p className="welcome-eyebrow">{copy.welcome.eyebrow}</p>
+            <HeroLine id="welcome-h1" className="welcome-h1" />
+            <p className="welcome-body">{copy.welcome.body}</p>
+            <p className="welcome-signoff">{copy.welcome.signoffText}<em>{copy.welcome.signoffName}</em></p>
+            <div className="welcome-cta-row">
+              <button id="welcome-start" type="button" className="welcome-btn-cta">{copy.startWandering}</button>
+              <a id="welcome-skip" href="/library" className="welcome-skip">{copy.skipTour}</a>
             </div>
-            <div className="welcome-text">
-              <p className="welcome-eyebrow">{copy.welcome.eyebrow}</p>
-              <HeroLine id="welcome-h1" className="welcome-h1" />
-              <p className="welcome-body">{copy.welcome.body}</p>
-              <p className="welcome-signoff">{copy.welcome.signoffText}<em>{copy.welcome.signoffName}</em></p>
-              <div className="welcome-cta-row">
-                <button id="welcome-start" type="button" className="welcome-btn-cta">{copy.startWandering}</button>
-                <a id="welcome-skip" href="/library" className="welcome-skip">{copy.skipTour}</a>
-              </div>
-              <SubscribePill
-                newsletterUrl={siteData.newsletterUrl}
-                subscribers={siteData.subscribers}
-                labelId="sub-email-overlay"
-              />
-            </div>
+            <SubscribePill
+              newsletterUrl={siteData.newsletterUrl}
+              subscribers={siteData.subscribers}
+              labelId="sub-email-overlay"
+            />
           </div>
         </div>
       )}

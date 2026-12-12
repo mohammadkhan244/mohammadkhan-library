@@ -920,10 +920,6 @@ body:has([data-nook]){background:#0d1829}
 .fd-btn-outlined:hover{border-color:var(--accent);color:var(--accent)}
 .fd-btn-outlined:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
 
-/* ── Scene (welcome overlay) ── */
-.fd-scene{width:100%;max-width:420px;border-radius:16px;overflow:hidden;display:block}
-.fd-scene svg{width:100%;height:auto;display:block}
-
 /* ── A few ways in ── */
 .fd-ways{border-top:1px solid var(--border);padding-top:clamp(40px,5vw,64px);padding-bottom:clamp(40px,5vw,64px)}
 .fd-ways-hd{font:700 11px 'Libre Franklin',system-ui,sans-serif;letter-spacing:.1em;text-transform:uppercase;color:var(--muted);margin:0 0 24px}
@@ -1155,9 +1151,7 @@ body:has([data-nook]){background:#0d1829}
 [data-welcome='1'] .welcome-overlay{display:flex;flex-direction:column;align-items:center;justify-content:center}
 [data-welcome='1'] body{overflow:hidden}
 .welcome-label{position:absolute;top:24px;left:24px;margin:0;font:500 13px 'Libre Franklin',system-ui,sans-serif;color:var(--muted);letter-spacing:.03em}
-.welcome-layout{display:grid;grid-template-columns:400px 560px;gap:80px;align-items:center;justify-content:center;padding:0 80px;width:100%;box-sizing:border-box}
-.welcome-art{display:flex;align-items:center;justify-content:center}
-.welcome-text{display:flex;flex-direction:column;align-items:flex-start}
+.welcome-text{display:flex;flex-direction:column;align-items:flex-start;max-width:560px;width:100%;padding:0 max(5vw,20px);box-sizing:border-box}
 .welcome-eyebrow{font:700 13px/1 'Libre Franklin',system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 20px}
 .welcome-h1{font:800 52px/1.08 'Libre Franklin',system-ui,sans-serif;margin:0 0 24px;text-wrap:balance;color:var(--text)}
 .welcome-body{font:400 19px/1.5 'Libre Franklin',system-ui,sans-serif;color:var(--muted);margin:0 0 20px}
@@ -1186,13 +1180,8 @@ body:has([data-nook]){background:#0d1829}
 
 @media(max-width:600px){
   .welcome-label{top:16px;left:20px}
-  /* Push content below the absolute label; restore justify-content:center from base */
+  /* Shift content down to clear the absolute label */
   [data-welcome='1'] .welcome-overlay{padding-top:52px;box-sizing:border-box}
-  /* Layout: no extra top padding (overlay provides clearance); tighten gap */
-  .welcome-layout{grid-template-columns:1fr;padding:0 20px 24px;gap:16px;align-items:start;justify-content:start}
-  .welcome-art{justify-content:flex-start}
-  /* Shrink art so it leaves visible margin below the label */
-  .welcome-art .fd-scene{width:100px;max-width:100px}
   .welcome-h1{font-size:32px}
   .welcome-body{font-size:16px}
   .welcome-signoff{font-size:16px;margin-bottom:20px}
