@@ -160,14 +160,21 @@
       ? '<button class="fd-wcard-another" data-another="' + type + '" aria-label="' + ariaLabel
           + '" type="button">Another ↻</button>'
       : '';
+    var readerType = type === 'newsletter' ? 'post' : 'story';
+    var titleEl = (item.readOnSite && item.nid && type !== 'book')
+      ? '<button id="wcard-' + type + '-link" class="fd-wcard-title read-inline"'
+          + ' data-nid="' + esc(item.nid) + '" data-type="' + readerType + '"'
+          + ' data-t="' + esc(item.t) + '" data-meta="" data-url="' + esc(item.url || '') + '">'
+          + esc(item.t) + '</button>'
+      : '<a id="wcard-' + type + '-link" href="' + esc(item.url || '#')
+          + '" class="fd-wcard-title"' + extAttrs + '>' + esc(item.t)
+          + (isExt ? '<span class="sr-only"> (opens in a new tab)</span>' : '') + '</a>';
     return (
       '<div class="fd-wcard" data-card-type="' + type + '">' +
         '<div class="fd-wcard-top fd-wcard-top--' + type + '">' + MARKS[type] + '</div>' +
         '<div class="fd-wcard-body">' +
           '<span class="fd-wcard-type">' + label + '</span>' +
-          '<a id="wcard-' + type + '-link" href="' + esc(item.url || '#')
-            + '" class="fd-wcard-title"' + extAttrs + '>' + esc(item.t)
-            + (isExt ? '<span class="sr-only"> (opens in a new tab)</span>' : '') + '</a>' +
+          titleEl +
           whyHtml +
         '</div>' +
         '<div class="fd-wcard-foot">' +
@@ -368,17 +375,27 @@
   /* Piece row HTML */
   function pieceRowHtml(p) {
     var chip = CHIP[p.type] || '#888';
+    var readerType = p.type === 'post' ? 'post' : 'story';
+    var titleEl = p.readOnSite && p.nid
+      ? '<button class="fd-journey-piece-title read-inline"'
+          + ' data-nid="' + esc(p.nid) + '" data-type="' + readerType + '"'
+          + ' data-t="' + esc(p.title) + '" data-meta="" data-url="' + esc(p.url || '') + '">'
+          + esc(p.title) + '</button>'
+      : '<a href="' + esc(p.url) + '" class="fd-journey-piece-title"'
+          + ' target="_blank" rel="noopener noreferrer">'
+          + esc(p.title) + '<span class="sr-only"> (opens in a new tab)</span></a>';
+    var readEl = p.readOnSite && p.nid
+      ? '<button class="fd-journey-piece-read read-inline"'
+          + ' data-nid="' + esc(p.nid) + '" data-type="' + readerType + '"'
+          + ' data-t="' + esc(p.title) + '" data-meta="" data-url="' + esc(p.url || '') + '">'
+          + 'Read</button>'
+      : '<a href="' + esc(p.url) + '" class="fd-journey-piece-read"'
+          + ' target="_blank" rel="noopener noreferrer">'
+          + 'Read<span class="sr-only"> ' + esc(p.title) + ' (opens in a new tab)</span></a>';
     return '<div class="fd-journey-piece-row">'
       + '<span class="fd-journey-piece-chip" style="background:' + chip + '" aria-hidden="true"></span>'
-      + '<a href="' + esc(p.url) + '" class="fd-journey-piece-title"'
-      + ' target="_blank" rel="noopener noreferrer">'
-      + esc(p.title)
-      + '<span class="sr-only"> (opens in a new tab)</span>'
-      + '</a>'
-      + '<a href="' + esc(p.url) + '" class="fd-journey-piece-read"'
-      + ' target="_blank" rel="noopener noreferrer">'
-      + 'Read<span class="sr-only"> ' + esc(p.title) + ' (opens in a new tab)</span>'
-      + '</a>'
+      + titleEl
+      + readEl
       + '</div>';
   }
 

@@ -39,6 +39,19 @@ const tools = D.tools.map(t => ({ ...t, id: uid('t-' + slug(t.t)) }));
 const projects = (D.projects || []).map(p => ({ ...p, id: uid('x-' + slug(p.t)), url: p.links[0]?.[1] || '' }));
 const books = (D.books || []).map((b, i) => ({ ...b, id: 'b-' + i, yr: (b.lastRead || '').slice(0, 4) }));
 
+// notionBooks lookup (by normalised title and by Notion page id)
+const notionBooksMap = {};
+const notionBooksByNid = {};
+for (const nb of (D.notionBooks || [])) {
+  const key = (nb.t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  if (key) notionBooksMap[key] = nb;
+  if (nb.nid) notionBooksByNid[nb.nid] = nb;
+}
+function getNotionBook(b) {
+  const key = (b.title || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+  return notionBooksMap[key] || null;
+}
+
 const span = p => {
   const f = d => new Date(d.length > 7 ? d + 'T12:00' : d + '-15T12:00').toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
   return f(p.d) + (p.ongoing ? ' – Ongoing' : p.end ? ' – ' + f(p.end) : '');
@@ -54,6 +67,75 @@ const TINT = s => { let h = 0; for (const c of s) h = (h * 31 + c.charCodeAt(0))
 const tag = s => s ? `<span class="tag" style="--t:color-mix(in srgb,${esc(FC[s] || 'var(--accent)')} 20%,var(--bg))">${esc(s)}</span>` : '';
 const thumb = (x, label, cls = '') => `<div class="th ${cls}" style="--fc:${FC[x.f] || TINT(x.t)}"><span>${esc(label)}</span>${x.img ? `<img loading="lazy" alt="" src="${esc(x.img)}" onerror="this.remove()">` : ''}</div>`;
 const fmtD = d => new Date(d + 'T12:00').toLocaleDateString(undefined, { month: 'short', day: 'numeric', year: 'numeric' });
+
+// ── Cross-pollination helpers ─────────────────────────────────────────────────
+
+function crossSuggest(themes, threads, excludeIds, max) {
+  if (!themes.length && !threads.length) return [];
+  const scored = [];
+  for (const s of stories) {
+    if (excludeIds.has(s.id)) continue;
+    const n = (s.themes || []).filter(t => themes.includes(t)).length
+            + (s.thread  || []).filter(t => threads.includes(t)).length;
+    if (n > 0) scored.push({ n, item: s, kind: 'story', mainIdea: s.mainIdea || '' });
+  }
+  for (const p of posts) {
+    if (excludeIds.has(p.id)) continue;
+    const n = (p.themes || []).filter(t => themes.includes(t)).length
+            + (p.thread  || []).filter(t => threads.includes(t)).length;
+    if (n > 0) scored.push({ n, item: p, kind: 'post', mainIdea: p.mainIdea || '' });
+  }
+  for (const b of books) {
+    if (excludeIds.has(b.id)) continue;
+    const nb = getNotionBook(b);
+    if (!nb) continue;
+    const n = (nb.themes || []).filter(t => themes.includes(t)).length
+            + (nb.thread  || []).filter(t => threads.includes(t)).length;
+    if (n > 0) scored.push({ n, item: b, kind: 'book', mainIdea: nb.mainIdea || '' });
+  }
+  scored.sort((a, b) => b.n - a.n);
+  return scored.slice(0, max);
+}
+
+function buildKgStrip(label, suggestions) {
+  if (!suggestions.length) return '';
+  const cards = suggestions.map(({ item, kind, mainIdea }) => {
+    const typeLabel = kind === 'story' ? 'Story' : kind === 'post' ? 'Newsletter' : 'Book';
+    const title = item.t || item.title || '';
+    const url = item.url || '';
+    const inner = `<span class="xp-type">${esc(typeLabel)}</span><span class="xp-title">${esc(title)}</span>${mainIdea ? `<span class="xp-idea">${esc(mainIdea)}</span>` : ''}`;
+    if (url) {
+      const ext = url.startsWith('http');
+      return `<a class="xp-card" href="${esc(url)}"${ext ? ' target="_blank" rel="noopener noreferrer"' : ''}>${inner}</a>`;
+    }
+    return `<div class="xp-card">${inner}</div>`;
+  }).join('');
+  return `<div class="xp-strip"><p class="xp-lbl">${esc(label)}</p>${cards}</div>`;
+}
+
+function resolveRelated(nb) {
+  if (!nb) return [];
+  const items = [];
+  for (const nid of (nb.relatedPosts || [])) {
+    if (items.length >= 3) break;
+    const p = posts.find(x => x.nid === nid);
+    if (p) items.push({ item: p, kind: 'post', mainIdea: p.mainIdea || '' });
+  }
+  for (const nid of (nb.relatedStories || [])) {
+    if (items.length >= 3) break;
+    const s = stories.find(x => x.nid === nid);
+    if (s) items.push({ item: s, kind: 'story', mainIdea: s.mainIdea || '' });
+  }
+  for (const nid of (nb.relatedBooks || [])) {
+    if (items.length >= 3) break;
+    const nbRel = notionBooksByNid[nid];
+    if (!nbRel) continue;
+    const key = (nbRel.t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    const bRel = books.find(bk => (bk.title || '').toLowerCase().replace(/[^a-z0-9]/g, '') === key);
+    if (bRel) items.push({ item: bRel, kind: 'book', mainIdea: nbRel.mainIdea || '' });
+  }
+  return items;
+}
 
 /* ── theme toggle ── */
 (function () {
@@ -294,8 +376,26 @@ function bookColor(b) {
   let h = 0; for (const c of (b.title + (b.authors||''))) h = (h*31 + c.charCodeAt(0)) % BOOK_PALETTE.length;
   return BOOK_PALETTE[Math.abs(h)];
 }
+function bookBaseH(b) {
+  // Spine height ∝ book length: Notion wc → pages → fixed default 160px.
+  const wc = b.wc || 0;
+  if (wc > 0) {
+    if (wc < 40000)  return 130;
+    if (wc < 80000)  return 155;
+    if (wc < 150000) return 180;
+    return 200;
+  }
+  const pg = b.pages || 0;
+  if (pg > 0) {
+    if (pg < 150) return 130;
+    if (pg < 300) return 155;
+    if (pg < 500) return 180;
+    return 200;
+  }
+  return 160;
+}
 function bookSpineEl(b) {
-  const { w, h } = spineDims(b.title, 180);
+  const { w, h } = spineDims(b.title, bookBaseH(b));
   const bg = bookColor(b);
   const fg = SPINE_TEXT_COLOR[bg] || 'var(--call-label-bg)';
   return `<button class="spine" data-bid="${b.id}" style="width:${w}px;height:${h}px;background:${bg}" title="${esc(b.title)}"><span class="spine-title">${spineTitle(b.title, fg)}</span>${b.rating ? `<span class="call-num-tag" style="color:${fg}">${'★'.repeat(Math.round(b.rating))}</span>` : ''}</button>`;
@@ -305,13 +405,43 @@ function renderBookSpines(r) {
   const out = $('out');
   const topRated = books.filter(b => b.rating >= 4).length;
   const summary = `<p class="books-summary"><strong>${books.length}</strong> books read · <strong>${topRated}</strong> rated 4★ or above</p>`;
-  const byYear = {};
-  for (const b of r) { const yr = b.yr || 'Other'; (byYear[yr] ??= []).push(b); }
-  const shelves = Object.entries(byYear).sort((a, b) => b[0].localeCompare(a[0])).map(([yr, yb]) =>
-    `<div class="shelf-section"><div class="shelf-name">${esc(yr)}</div><div class="shelf-row">${yb.map(bookSpineEl).join('')}</div><div class="shelf-plank"></div></div>`
-  ).join('');
-  out.innerHTML = summary + shelves;
+  const toggle = `<div class="seg books-grp" role="group" aria-label="Group books by"><button class="books-grp-btn" data-group="year" aria-pressed="${booksGroupBy === 'year'}">By year</button><button class="books-grp-btn" data-group="theme" aria-pressed="${booksGroupBy === 'theme'}">By theme</button></div>`;
+
+  let shelves;
+  if (booksGroupBy === 'theme') {
+    shelves = buildBookShelvesByTheme(r);
+  } else {
+    const byYear = {};
+    for (const b of r) { const yr = b.yr || 'Other'; (byYear[yr] ??= []).push(b); }
+    shelves = Object.entries(byYear).sort((a, b) => b[0].localeCompare(a[0])).map(([yr, yb]) =>
+      `<div class="shelf-section"><div class="shelf-name">${esc(yr)}</div><div class="shelf-row">${yb.map(bookSpineEl).join('')}</div><div class="shelf-plank"></div></div>`
+    ).join('');
+  }
+
+  out.innerHTML = summary + toggle + shelves;
   out.querySelectorAll('.spine[data-bid]').forEach(el => { el.onclick = () => openBookPanel(books.find(b => b.id === el.dataset.bid)); });
+  out.querySelectorAll('.books-grp-btn').forEach(btn => {
+    btn.onclick = () => { booksGroupBy = btn.dataset.group; renderBookSpines(rows()); };
+  });
+}
+
+function buildBookShelvesByTheme(r) {
+  const byTheme = {};
+  for (const b of r) {
+    const nb = getNotionBook(b);
+    const themes = nb?.themes || [];
+    if (!themes.length) {
+      (byTheme['Not sorted yet'] ??= []).push(b);
+    } else {
+      for (const th of themes) (byTheme[th] ??= []).push(b);
+    }
+  }
+  const sorted = Object.keys(byTheme).filter(t => t !== 'Not sorted yet').sort();
+  if (byTheme['Not sorted yet']) sorted.push('Not sorted yet');
+  return sorted.map(th => {
+    const yb = byTheme[th];
+    return `<div class="shelf-section"><div class="shelf-name">${esc(th)}</div><div class="shelf-row">${yb.map(bookSpineEl).join('')}</div><div class="shelf-plank"></div></div>`;
+  }).join('');
 }
 
 function postSpineEl(p, idx) {
@@ -339,6 +469,10 @@ function renderNewsletterShelfView(r) {
 
 function openPostPanel(p) {
   if (!p) return;
+  if (p.readOnSite && p.nid && window.Reader) {
+    window.Reader.open({ nid: p.nid, type: 'post', t: p.t, meta: fmtD(p.d), url: p.url });
+    return;
+  }
   const panel = ensurePanel();
   const cb = `${p.dewey || '650'} KHA ${p.yr || '—'}`;
   panel.innerHTML = `<button class="spine-panel-close" aria-label="Close">×</button><span class="call-badge">${esc(cb)}</span><h2>${esc(p.t)}</h2><p class="meta">${fmtD(p.d)}</p><div class="spine-actions">${p.url ? `<a href="${esc(p.url)}" target="_blank" rel="noopener noreferrer">Read<span class="sr-only"> (opens in a new tab)</span></a>` : ''}<button class="copy-link-btn" data-u="${esc(location.href.split('#')[0])}#${p.id}">Copy link</button></div>`;
@@ -357,6 +491,11 @@ function ensurePanel() {
 
 function openSpinePanel(s) {
   if (!s) return;
+  if (s.readOnSite && s.nid && window.Reader) {
+    const meta = [s.f, s.wc ? s.wc.toLocaleString() + ' words' : ''].filter(Boolean).join(' · ');
+    window.Reader.open({ nid: s.nid, type: 'story', t: s.t, meta, url: s.url });
+    return;
+  }
   const panel = ensurePanel();
   const prefix = s.dewey || 'FIC';
   const cb = `${prefix} KHA ${s.w || '—'}`;
@@ -372,8 +511,23 @@ function openSpinePanel(s) {
 
 function openBookPanel(b) {
   if (!b) return;
+  const nb = getNotionBook(b);
+  const themes = nb?.themes || [];
+  const thread = nb?.thread || [];
+  const themeHtml = themes.length
+    ? `<p class="meta">${themes.map(t => `<span class="tag">${esc(t)}</span>`).join(' ')}</p>` : '';
+  const mainIdeaHtml = nb?.mainIdea
+    ? `<p class="book-field"><span class="book-field-lbl">Main idea</span>${esc(nb.mainIdea)}</p>` : '';
+  const whyReadHtml = nb?.whyIReadIt
+    ? `<p class="book-field"><span class="book-field-lbl">Why I read it</span>${esc(nb.whyIReadIt)}</p>` : '';
+  const explicit = resolveRelated(nb);
+  const excludeIds = new Set([b.id, ...explicit.map(e => e.item.id)]);
+  const autoItems = crossSuggest(themes, thread, excludeIds, Math.max(0, 3 - explicit.length));
+  const kgItems = [...explicit, ...autoItems].slice(0, 3);
+  const kgHtml = buildKgStrip('Keep going', kgItems);
+
   const panel = ensurePanel();
-  panel.innerHTML = `<button class="spine-panel-close" aria-label="Close">×</button><h2>${esc(b.title)}</h2><p class="meta">${esc(b.authors)}</p>${b.rating ? `<p class="meta">${stars(b.rating)}</p>` : ''}${b.lastRead ? `<p class="meta">Read ${esc(b.lastRead.slice(0, 7))}</p>` : ''}`;
+  panel.innerHTML = `<button class="spine-panel-close" aria-label="Close">×</button><h2>${esc(b.title)}</h2><p class="meta">${esc(b.authors)}</p>${b.rating ? `<p class="meta">${stars(b.rating)}</p>` : ''}${b.lastRead ? `<p class="meta">Read ${esc(b.lastRead.slice(0, 7))}</p>` : ''}${themeHtml}${mainIdeaHtml}${whyReadHtml}${kgHtml}`;
   panel.removeAttribute('hidden');
   document.querySelectorAll('.spine.pulled').forEach(el => el.classList.remove('pulled'));
   const sp = document.querySelector(`.spine[data-bid="${b.id}"]`); if (sp) sp.classList.add('pulled');
@@ -392,7 +546,7 @@ document.addEventListener('click', e => {
 });
 
 /* ── database views ── */
-let tab = 'writing', view = 'gallery', room = 'fiction';
+let tab = 'writing', view = 'gallery', room = 'fiction', booksGroupBy = 'year';
 let f1Val = '', f2Val = '';
 let _firstNav = true;
 try { view = localStorage.getItem('view') || 'gallery'; } catch (e) {}
@@ -533,6 +687,15 @@ const link = (url, inner) => {
   const sr    = ext ? '<span class="sr-only"> (opens in a new tab)</span>' : '';
   return `<a href="${esc(url)}"${attrs}>${inner}${sr}</a>`;
 };
+const readLink = (item, type, label) => {
+  if (item.readOnSite && item.nid) {
+    const meta = type === 'story'
+      ? [item.f, item.wc ? item.wc.toLocaleString() + ' words' : ''].filter(Boolean).join(' · ')
+      : fmtD(item.d);
+    return `<button class="read-inline" data-nid="${esc(item.nid)}" data-type="${type}" data-t="${esc(item.t)}" data-meta="${esc(meta)}" data-url="${esc(item.url || '')}">${label}</button>`;
+  }
+  return item.url ? link(item.url, label) : label;
+};
 function render() {
   const r = rows(), out = $('out');
   const total = tab === 'writing' ? posts.length : tab === 'stories' ? stories.length : tab === 'bookshelf' ? books.length : 0;
@@ -544,14 +707,14 @@ function render() {
   if (tab === 'writing' && view === 'shelf') { renderNewsletterShelfView(r); return; }
 
   if (view === 'table') {
-    if (tab === 'writing') out.innerHTML = `<table class="stack"><thead><tr><th>Title</th><th>Published</th><th></th></tr></thead><tbody>${r.map(p => `<tr id="${p.id}"><td class="ttl">${link(p.url, esc(p.t))}</td><td class="wk">${fmtD(p.d)}</td><td>${shareBtn(p.id, p.url)}</td></tr>`).join('')}</tbody></table>`;
-    if (tab === 'stories') out.innerHTML = `<table class="stack"><thead><tr><th>Week</th><th>Title</th><th>Form</th><th>Genre</th><th></th></tr></thead><tbody>${r.map(s => `<tr id="${s.id}"><td class="wk">${esc(s.w)}</td><td class="ttl">${s.fav ? '<span class="star" title="Personal favorite">★</span> ' : ''}${link(s.url, esc(s.t))}${s.aw ? `<span class="award">${esc(s.aw)}</span>` : ''}</td><td>${tag(s.f)}</td><td>${s.g.filter(g => g !== s.f).map(tag).join('')}</td><td>${shareBtn(s.id, s.url)}</td></tr>`).join('')}</tbody></table>`;
+    if (tab === 'writing') out.innerHTML = `<table class="stack"><thead><tr><th>Title</th><th>Published</th><th></th></tr></thead><tbody>${r.map(p => `<tr id="${p.id}"><td class="ttl">${readLink(p, 'post', esc(p.t))}</td><td class="wk">${fmtD(p.d)}</td><td>${shareBtn(p.id, p.url)}</td></tr>`).join('')}</tbody></table>`;
+    if (tab === 'stories') out.innerHTML = `<table class="stack"><thead><tr><th>Week</th><th>Title</th><th>Form</th><th>Genre</th><th></th></tr></thead><tbody>${r.map(s => `<tr id="${s.id}"><td class="wk">${esc(s.w)}</td><td class="ttl">${s.fav ? '<span class="star" title="Personal favorite">★</span> ' : ''}${readLink(s, 'story', esc(s.t))}${s.aw ? `<span class="award">${esc(s.aw)}</span>` : ''}</td><td>${tag(s.f)}</td><td>${s.g.filter(g => g !== s.f).map(tag).join('')}</td><td>${shareBtn(s.id, s.url)}</td></tr>`).join('')}</tbody></table>`;
     return;
   }
 
   out.innerHTML = '<div class="grid">' + r.map(x => {
-    if (tab === 'writing') return `<article class="card" id="${x.id}">${link(x.url, thumb(x, ''))}<span class="wk">${fmtD(x.d)}</span><h3>${link(x.url, esc(x.t))}</h3><div class="foot">${link(x.url, 'Read')}${shareBtn(x.id, x.url)}</div></article>`;
-    if (tab === 'stories') return `<article class="card" id="${x.id}">${link(x.url, thumb(x, x.w))}<span class="wk">Week ${esc(x.w)}${x.fav ? ' <span class="star">★</span>' : ''}</span><h3>${link(x.url, esc(x.t))}</h3>${x.aw ? `<span class="award">${esc(x.aw)}</span>` : ''}<div>${tag(x.f)}${x.g.filter(g => g !== x.f).map(tag).join('')}</div><div class="foot">${link(x.url, 'Read')}${shareBtn(x.id, x.url)}</div></article>`;
+    if (tab === 'writing') return `<article class="card" id="${x.id}">${link(x.url, thumb(x, ''))}<span class="wk">${fmtD(x.d)}</span><h3>${link(x.url, esc(x.t))}</h3><div class="foot">${readLink(x, 'post', 'Read')}${shareBtn(x.id, x.url)}</div></article>`;
+    if (tab === 'stories') return `<article class="card" id="${x.id}">${link(x.url, thumb(x, x.w))}<span class="wk">Week ${esc(x.w)}${x.fav ? ' <span class="star">★</span>' : ''}</span><h3>${link(x.url, esc(x.t))}</h3>${x.aw ? `<span class="award">${esc(x.aw)}</span>` : ''}<div>${tag(x.f)}${x.g.filter(g => g !== x.f).map(tag).join('')}</div><div class="foot">${readLink(x, 'story', 'Read')}${shareBtn(x.id, x.url)}</div></article>`;
     return '';
   }).join('') + '</div>';
 }
@@ -605,4 +768,30 @@ const _fb = $('filter-btn'); if (_fb) _fb.onclick = () => filterPanelOpen ? clos
 const _fc = $('filter-clear'); if (_fc) _fc.onclick = () => { f1Val = ''; f2Val = ''; $('f1')?.querySelectorAll('.fc-chip').forEach(b => b.setAttribute('aria-pressed', !b.dataset.val)); $('f2')?.querySelectorAll('.fc-chip').forEach(b => b.setAttribute('aria-pressed', !b.dataset.val)); pushFilterUrl(); updateFilterUI(); render(); };
 window.addEventListener('hashchange', go);
 setView(view); go();
+
+// ── Keep Going strip in reader panel ─────────────────────────────────────────
+// Extends window.Reader.open (set by reader.js which loads before app.js).
+(function () {
+  if (!window.Reader) return;
+  const _origOpen = window.Reader.open;
+  window.Reader.open = function (item) {
+    _origOpen(item);
+    const kgEl = $('reader-kg');
+    if (!kgEl) return;
+    kgEl.innerHTML = '';
+    kgEl.hidden = true;
+    if (!item.nid) return;
+    const matchStory = stories.find(s => s.nid === item.nid);
+    const matchPost  = posts.find(p => p.nid === item.nid);
+    const src = matchStory || matchPost;
+    if (!src) return;
+    const themes  = src.themes || [];
+    const threads = src.thread || [];
+    if (!themes.length && !threads.length) return;
+    const suggestions = crossSuggest(themes, threads, new Set([src.id]), 3);
+    if (!suggestions.length) return;
+    kgEl.innerHTML = buildKgStrip('Keep going', suggestions);
+    kgEl.hidden = false;
+  };
+})();
 }

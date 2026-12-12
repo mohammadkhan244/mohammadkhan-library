@@ -47,7 +47,8 @@
 
   // ── Copy link ─────────────────────────────────────────────────
   document.getElementById('copy-link')?.addEventListener('click', () => {
-    const url = document.getElementById('keep-reading')?.href || location.href;
+    const kr = document.getElementById('keep-reading');
+    const url = kr?.href || kr?.dataset?.url || location.href;
     navigator.clipboard?.writeText(url)
       .then(() => showToast('Link copied'))
       .catch(() => {
@@ -67,6 +68,9 @@
     if (!article) return;
 
     const wc = book.wc ? Number(book.wc).toLocaleString() : '';
+    const keepReadingEl = book.readOnSite
+      ? `<button class="nook-btn-read read-inline" id="keep-reading" data-nid="${esc(book.id)}" data-type="story" data-t="${esc(book.t)}" data-meta="${esc(book.f || '')}${wc ? ' · ' + esc(wc) + ' words' : ''}" data-url="${esc(book.url || '')}">Keep reading</button>`
+      : `<a class="nook-btn-read" id="keep-reading" href="${esc(book.url || '#')}" target="_blank" rel="noopener noreferrer">Keep reading</a>`;
     article.innerHTML = `
       <p class="nook-call-line" id="book-call">
         <span class="nook-call-badge">${esc(book.call || 'FIC')}</span>
@@ -79,7 +83,7 @@
         <p>${book.excerpt ? esc(book.excerpt) : 'No preview available for this piece.'}</p>
       </div>
       <div class="nook-actions">
-        <a class="nook-btn-read" id="keep-reading" href="${esc(book.url || '#')}" target="_blank" rel="noopener noreferrer">Keep reading</a>
+        ${keepReadingEl}
         <button class="nook-btn-sec" id="pull-book">Pull another book</button>
         <button class="nook-btn-ghost" id="copy-link">Copy link</button>
       </div>
@@ -143,7 +147,8 @@
   function bindActions() {
     document.getElementById('pull-book')?.addEventListener('click', pullBook);
     document.getElementById('copy-link')?.addEventListener('click', () => {
-      const url = document.getElementById('keep-reading')?.href || location.href;
+      const kr = document.getElementById('keep-reading');
+      const url = kr?.href || kr?.dataset?.url || location.href;
       navigator.clipboard?.writeText(url)
         .then(() => showToast('Link copied'))
         .catch(() => showToast('Could not copy'));

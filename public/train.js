@@ -586,7 +586,10 @@ function renderStop() {
       <h2 class="stop-title">${esc(s.t)}</h2>
       ${s.aw ? `<p class="stop-desc">${esc(s.aw)}</p>` : ''}
       <div class="stop-actions">
-        ${s.url ? `<a class="btn-read" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">Read the story<span class="sr-only"> (opens in a new tab)</span></a>` : ''}
+        ${s.url ? (s.readOnSite && s.nid
+            ? `<button class="btn-read read-inline" data-nid="${esc(s.nid)}" data-type="story" data-t="${esc(s.t)}" data-meta="${esc(s.f || '')}${s.wc ? ' · ' + esc(fmtWc(s.wc)) : ''}" data-url="${esc(s.url)}">Read the story</button>`
+            : `<a class="btn-read" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">Read the story<span class="sr-only"> (opens in a new tab)</span></a>`)
+          : ''}
         <button class="pickup-btn" data-id="${esc(s.id)}" ${inCarriage ? 'data-picked' : ''}>${inCarriage ? '✓ In your carriage' : 'Pick up · add to carriage'}</button>
       </div>
     </div>`;
@@ -815,7 +818,7 @@ function renderCombineSheet(pairIdx) {
       <div class="combine-piece"><span class="cp-town">${esc(townById(tb)?.name || tb)}</span><strong>${esc(b.t)}</strong></div>
     </div>
     <p class="combine-q">${qHtml}</p>
-    ${bridges.length ? `<div class="bridge-label">Bridge pieces</div><div class="bridge-row">${bridges.map(s=>`<div class="bridge-card"><span class="bc-town">${esc(s.towns.map(t=>townById(t)?.name).join(', '))}</span><strong>${esc(s.t)}</strong>${s.url?`<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" class="bc-link">Read<span class="sr-only"> (opens in a new tab)</span></a>`:''}</div>`).join('')}</div>` : ''}
+    ${bridges.length ? `<div class="bridge-label">Bridge pieces</div><div class="bridge-row">${bridges.map(s=>`<div class="bridge-card"><span class="bc-town">${esc(s.towns.map(t=>townById(t)?.name).join(', '))}</span><strong>${esc(s.t)}</strong>${s.url?(s.readOnSite&&s.nid?`<button class="bc-link read-inline" data-nid="${esc(s.nid)}" data-type="story" data-t="${esc(s.t)}" data-meta="${esc(s.f||'')}" data-url="${esc(s.url)}">Read</button>`:`<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer" class="bc-link">Read<span class="sr-only"> (opens in a new tab)</span></a>`):''}</div>`).join('')}</div>` : ''}
     ${carriage.length > 2 ? `<button class="btn-ghost" id="next-combine" style="margin-top:16px">Next pair →</button>` : ''}
   `;
   sheet.hidden = false;
@@ -1051,10 +1054,12 @@ function renderJourneyRoute() {
 function jPieceRowHtml(p) {
   const chip   = JCHIP[p.type] || '#888';
   const picked = jCarriage.some(c => c.url === p.url);
+  const titleEl = p.readOnSite && p.nid
+    ? '<button class="fd-journey-piece-title read-inline" data-nid="' + esc(p.nid) + '" data-type="' + esc(p.type) + '" data-t="' + esc(p.title) + '" data-meta="" data-url="' + esc(p.url || '') + '">' + esc(p.title) + '</button>'
+    : '<a href="' + esc(p.url) + '" class="fd-journey-piece-title" target="_blank" rel="noopener noreferrer">' + esc(p.title) + '<span class="sr-only"> (opens in a new tab)</span></a>';
   return '<div class="fd-journey-piece-row">'
     + '<span class="fd-journey-piece-chip" style="background:' + chip + '" aria-hidden="true"></span>'
-    + '<a href="' + esc(p.url) + '" class="fd-journey-piece-title" target="_blank" rel="noopener noreferrer">'
-    + esc(p.title) + '<span class="sr-only"> (opens in a new tab)</span></a>'
+    + titleEl
     + '<button class="pickup-btn j-pickup" data-url="' + esc(p.url) + '" data-title="' + esc(p.title) + '" data-type="' + esc(p.type) + '"' + (picked ? ' data-picked' : '') + '>'
     + (picked ? '✓ In carriage' : 'Pick up')
     + '</button></div>';

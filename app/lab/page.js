@@ -1,7 +1,6 @@
 import Script from 'next/script';
-import { getLibrary } from '../../lib/notion';
+import { getSiteContent } from '../../lib/notion';
 import labLines from '../../data/lab-lines.json';
-import allProjects from '../../lib/projects.json';
 import SiteChrome from '../components/SiteChrome';
 
 export const revalidate = 3600;
@@ -11,62 +10,48 @@ export const metadata = {
   description: 'Tools you can use, workshops you can join, and a few things still cooking.',
 };
 
-const toolSlug = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
-
-const LINK = {
-  'keep-your-2027-goal-or-drop-it-decide-in-one-hour-jan-9':  'https://luma.com/zoscifq6',
-  'test-your-2027-goal-before-it-costs-you-a-year-jan-9th':   'https://luma.com/zoscifq6',
-  'imagining-life-with-ai-pilot-webinar-run-of-show':          'https://luma.com/f6rrsnk0',
-  'making-sense-of-the-future-season-1': 'https://www.thesensemakersclub.com/discussion-groups',
-  'making-sense-of-the-future-season-2': 'https://www.thesensemakersclub.com/discussion-groups',
-};
-
-const TITLE_OVERRIDE = {
-  'test-your-2027-goal-before-it-costs-you-a-year-jan-9th': 'Test Your 2027 Goals in One Hour',
-};
-
-const POSTER = new Map([
-  ['orbit',                                            'orbit'],
-  ['the-reasoning-machine',                            'the-reasoning-machine'],
-  ['write-your-future-early-warning-system',           'write-your-future-early-warning-system'],
-  ['making-sense-of-the-future-season-1',              'making-sense-of-the-future-season-1'],
-  ['making-sense-of-the-future-season-2',              'making-sense-of-the-future-season-2'],
-  ['five-stories-strong-season-1',                     'five-stories-strong-season-1'],
-  ['imagining-life-with-ai-pilot-webinar',             'imagining-life-with-ai-pilot-webinar'],
-  ['imagining-life-with-ai-pilot-webinar-run-of-show', 'imagining-life-with-ai-pilot-webinar-run-of-show'],
-  ['keep-your-2027-goal-or-drop-it-decide-in-one-hour-jan-9', 'goal-two-days'],
-  ['test-your-2027-goal-before-it-costs-you-a-year-jan-9th',  'goal-two-days'],
-]);
+const slugify = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
 
 // Story Map is always the first tool (not in Notion)
 const STORY_MAP = {
-  t:   'Story Map',
-  img: '/tools/posters/story-map.svg',
-  url: 'https://story-graph-three.vercel.app/',
-  ty:  'Digital Tool',
-  st:  'Launched',
-  one: 'Test a big decision before you have to live with it.',
+  id:         'story-map',
+  nid:        '',
+  t:          'Story Map',
+  type:       'Tool',
+  cat:        'Digital Tool',
+  d:          '',
+  end:        '',
+  ongoing:    false,
+  one:        'Test a big decision before you have to live with it.',
+  img:        '/tools/posters/story-map.svg',
+  link1Label: 'Open',
+  link1:      'https://story-graph-three.vercel.app/',
+  link2Label: '',
+  link2:      '',
+  st:         'Launched',
+  body:       [],
 };
 
 export default async function LabPage() {
-  const { tools: notionTools } = await getLibrary();
+  const siteContent = await getSiteContent();
 
-  // Enrich all Notion tools — no image filtering so counts match Library
-  const enrichedTools = notionTools.map(t => {
-    const sl = toolSlug(t.t);
-    return {
-      t:   TITLE_OVERRIDE[sl] ?? t.t,
-      img: POSTER.has(sl) ? `/tools/posters/${POSTER.get(sl)}.svg` : (t.img || null),
-      url: LINK[sl] ?? (t.url || null),
-      ty:  t.ty,
-      st:  t.st,
-      one: labLines[sl] ?? t.one ?? '',
-    };
-  });
+  // Projects: Type=Project, sorted by Start descending
+  const projects = siteContent
+    .filter(x => x.type === 'Project')
+    .sort((a, b) => (b.d || '').localeCompare(a.d || ''));
 
-  const labTools = [STORY_MAP, ...enrichedTools];
+  // Tools: Type=Tool, sorted Launched before In Development; enrich one-liner from labLines
+  const notionTools = siteContent
+    .filter(x => x.type === 'Tool')
+    .sort((a, b) => a.st === b.st ? a.t.localeCompare(b.t) : a.st === 'Launched' ? -1 : 1)
+    .map(t => ({
+      ...t,
+      one: labLines[t.id] ?? t.one ?? '',
+    }));
 
-  const labData = { tools: labTools, projects: allProjects };
+  const tools = [STORY_MAP, ...notionTools];
+
+  const labData = { tools, projects };
   const labJson = JSON.stringify(labData).replace(/</g, '\\u003c');
 
   return (
@@ -118,6 +103,23 @@ export default async function LabPage() {
         <div className="count" id="count" />
         <div id="out" />
       </main>
+
+      {/* Reader panel */}
+      <div id="reader-panel" className="reader-panel" hidden aria-modal="true" role="dialog" aria-labelledby="reader-title">
+        <div className="reader-backdrop" id="reader-backdrop"></div>
+        <div className="reader-sheet">
+          <button className="reader-close" id="reader-close" aria-label="Close reader">
+            <svg width="20" height="20" viewBox="0 0 20 20" fill="none" aria-hidden="true">
+              <path d="M4 4l12 12M16 4L4 16" stroke="currentColor" strokeWidth="1.75" strokeLinecap="round"/>
+            </svg>
+          </button>
+          <div className="reader-img-wrap" id="reader-img-wrap"></div>
+          <h2 className="reader-title" id="reader-title"></h2>
+          <p className="reader-meta" id="reader-meta"></p>
+          <div className="reader-body" id="reader-body"></div>
+          <div className="reader-actions" id="reader-actions"></div>
+        </div>
+      </div>
 
       <div className="toast" id="toast" role="status" />
 

@@ -4,6 +4,7 @@ import { classifyTowns, TOWNS } from '../../lib/towns';
 import questions from '../../data/questions-train.json';
 import journeyQs from '../../data/questions.json';
 import { copy } from '../../data/copy';
+import ReaderPanel from '../../components/ReaderPanel';
 
 export const revalidate = 3600;
 
@@ -80,7 +81,7 @@ export default async function TrainPage() {
     const resolve = (ids, type) => ids.flatMap(id => {
       const item = type === 'story' ? storyById.get(norm(id)) : postById.get(norm(id));
       return item
-        ? [{ type, title: item.t, url: item.url, thread: item.thread || [], subjects: item.subjects || [] }]
+        ? [{ type, title: item.t, url: item.url, nid: item.nid, readOnSite: item.readOnSite || false, thread: item.thread || [], subjects: item.subjects || [] }]
         : [];
     });
     const allPieces = [...resolve(j.piecesIds, 'story'), ...resolve(j.newsletterIds, 'post')];
@@ -99,7 +100,8 @@ export default async function TrainPage() {
       .filter(item => !allPieceUrls.has(item.url) &&
         (item.thread?.some(t => pieceTags.thread.has(t)) || item.subjects?.some(s => pieceTags.subjects.has(s))))
       .slice(0, 3)
-      .map(item => ({ type: item._type, title: item.t, url: item.url }));
+      .map(item => ({ type: item._type, title: item.t, url: item.url, nid: item.nid, readOnSite: item.readOnSite || false }));
+    const pickPiece = p => ({ type: p.type, title: p.title, url: p.url, nid: p.nid, readOnSite: p.readOnSite || false });
     return {
       slug:            slugify(j.name),
       name:            j.name,
@@ -115,9 +117,9 @@ export default async function TrainPage() {
       problemQuestion: j.problemQuestion || '',
       fixText:         j.fixText         || '',
       fixQuestion:     j.fixQuestion     || '',
-      trapPieces:      trapPieces.map(({ type, title, url }) => ({ type, title, url })),
-      keyPieces:       keyPieces.map(({ type, title, url }) => ({ type, title, url })),
-      morePieces:      [...remaining.map(({ type, title, url }) => ({ type, title, url })), ...extra],
+      trapPieces:      trapPieces.map(pickPiece),
+      keyPieces:       keyPieces.map(pickPiece),
+      morePieces:      [...remaining.map(pickPiece), ...extra],
     };
   });
 
@@ -129,6 +131,7 @@ export default async function TrainPage() {
         id: 's-' + (s.w || s.t.slice(0, 20).replace(/[^a-z0-9]/gi, '-').toLowerCase()),
         t: s.t, w: s.w, f: s.f, wc: s.wc || 0, d: s.d,
         url: s.url, aw: s.aw || '', fav: s.fav || false,
+        nid: s.nid, readOnSite: s.readOnSite || false,
         towns,
       };
     })
@@ -264,8 +267,10 @@ export default async function TrainPage() {
 
       {/* Strip stray ?tab= forwarded by /library redirect */}
       <script dangerouslySetInnerHTML={{ __html: `if(new URLSearchParams(location.search).has('tab')){history.replaceState({},'',location.pathname+(location.hash||''));}` }} />
+      <ReaderPanel />
       <script id="train-data" type="application/json" dangerouslySetInnerHTML={{ __html: json }} />
-      <Script src="/train.js" strategy="afterInteractive" />
+      <Script src="/reader.js" strategy="afterInteractive" />
+      <Script src="/train.js"  strategy="afterInteractive" />
     </>
   );
 }

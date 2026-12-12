@@ -199,13 +199,14 @@
       if (chosenCard && (!initBook || chosenCard.url !== initBook.url)) {
         var full = eligible.find(function (e) { return e.url === chosenCard.url; });
         var book = full || {
-          id:      chosenCard.id || chosenCard.url,
-          t:       chosenCard.title,
-          url:     chosenCard.url,
-          f:       chosenCard.f || '',
-          call:    chosenCard.call || 'FIC',
-          wc:      chosenCard.wc || 0,
-          excerpt: '',
+          id:         chosenCard.id || chosenCard.url,
+          t:          chosenCard.title,
+          url:        chosenCard.url,
+          f:          chosenCard.f || '',
+          call:       chosenCard.call || 'FIC',
+          wc:         chosenCard.wc || 0,
+          excerpt:    '',
+          readOnSite: chosenCard.readOnSite || false,
         };
         document.dispatchEvent(new CustomEvent('nook-pick', { detail: { book: book } }));
       }

@@ -23,7 +23,7 @@ export default function RootLayout({ children }) {
         <script dangerouslySetInnerHTML={{ __html: `try{var w=localStorage.getItem('welcomed'),p=location.pathname,s=location.search;if(p==='/'&&!/[?&]r=/.test(s)&&(!w||/[?&]welcome=1/.test(s)))document.documentElement.dataset.welcome='1'}catch(e){}` }} />
         <link rel="preconnect" href="https://fonts.googleapis.com" />
         <link rel="preconnect" href="https://fonts.gstatic.com" crossOrigin="" />
-        <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;700;800&display=swap" rel="stylesheet" />
+        <link href="https://fonts.googleapis.com/css2?family=Libre+Franklin:wght@400;500;700;800&family=Lato:wght@400;700&family=Gilda+Display&display=swap" rel="stylesheet" />
       </head>
       <body>{children}</body>
     </html>

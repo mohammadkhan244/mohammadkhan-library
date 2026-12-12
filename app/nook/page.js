@@ -2,6 +2,7 @@ import Script from 'next/script';
 import { getLibrary, getStoryExcerpt } from '../../lib/notion';
 import { classifyStory } from '../../lib/dewey';
 import Radio from '../../components/Radio';
+import ReaderPanel from '../../components/ReaderPanel';
 import { copy } from '../../data/copy';
 
 export const revalidate = 3600;
@@ -117,15 +118,16 @@ function pickIntroCards(stories, posts, day) {
     const classified = item._kind === 'story' ? classifyStory(item) : null;
     const call = classified ? callLabel(classified, item) : 'NWL';
     return {
-      id:    item._nid || item.nid || item.url,
-      type:  item._kind === 'story' ? 'Story' : 'Newsletter',
+      id:          item._nid || item.nid || item.url,
+      type:        item._kind === 'story' ? 'Story' : 'Newsletter',
       genre,
       mins,
       call,
-      title: item.t,
-      url:   item.url,
-      f:     item.f || (item._kind === 'post' ? 'Newsletter' : 'Story'),
-      wc:    item.wc || 0,
+      title:       item.t,
+      url:         item.url,
+      f:           item.f || (item._kind === 'post' ? 'Newsletter' : 'Story'),
+      wc:          item.wc || 0,
+      readOnSite:  item.readOnSite || false,
     };
   };
 
@@ -182,6 +184,7 @@ export default async function NookPage() {
 
   const clientEligible = eligible.map(s => ({
     id: s._nid || s.url, t: s.t, f: s.f, wc: s.wc || 0, url: s.url,
+    readOnSite: s.readOnSite || false,
   }));
   const initBook = featured ? {
     id: featured._nid || featured.url,
@@ -191,6 +194,7 @@ export default async function NookPage() {
     url: featured.url,
     excerpt,
     call: callLabel(classified, featured),
+    readOnSite: featured.readOnSite || false,
   } : null;
 
   const day = Math.floor(Date.now() / 86400000);
@@ -324,13 +328,25 @@ export default async function NookPage() {
                     </div>
                   )}
                   <div className="nook-actions">
-                    <a
-                      className="nook-btn-read"
-                      id="keep-reading"
-                      href={featured.url}
-                      target="_blank"
-                      rel="noopener noreferrer"
-                    >Keep reading</a>
+                    {featured.readOnSite ? (
+                      <button
+                        className="nook-btn-read read-inline"
+                        id="keep-reading"
+                        data-nid={featured._nid || featured.url}
+                        data-type="story"
+                        data-t={featured.t}
+                        data-meta={`${featured.f}${featured.wc ? ' · ' + featured.wc.toLocaleString() + ' words' : ''}`}
+                        data-url={featured.url}
+                      >Keep reading</button>
+                    ) : (
+                      <a
+                        className="nook-btn-read"
+                        id="keep-reading"
+                        href={featured.url}
+                        target="_blank"
+                        rel="noopener noreferrer"
+                      >Keep reading</a>
+                    )}
                     <button className="nook-btn-sec" id="pull-book">Pull another book</button>
                     <button className="nook-btn-ghost" id="copy-link">Copy link</button>
                   </div>
@@ -382,10 +398,12 @@ export default async function NookPage() {
         </nav>
       </div>
 
+      <ReaderPanel />
       <script id="nook-data" type="application/json" dangerouslySetInnerHTML={{ __html: clientJson }} />
-      <Script src="/radio.js" strategy="afterInteractive" />
+      <Script src="/radio.js"      strategy="afterInteractive" />
+      <Script src="/reader.js"     strategy="afterInteractive" />
       <Script src="/nook-intro.js" strategy="afterInteractive" />
-      <Script src="/nook.js" strategy="afterInteractive" />
+      <Script src="/nook.js"       strategy="afterInteractive" />
     </>
   );
 }

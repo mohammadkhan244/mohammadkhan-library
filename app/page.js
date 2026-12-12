@@ -2,6 +2,7 @@ import Script from 'next/script';
 import { getLibrary, getNotionBooks, getJourneys } from '../lib/notion';
 import HeroScene from '../components/HeroScene';
 import HeroLine from '../components/HeroLine';
+import ReaderPanel from '../components/ReaderPanel';
 import { copy } from '../data/copy';
 import threadQuestions from '../data/thread-questions.json';
 import siteData from '../data/site.json';
@@ -167,7 +168,13 @@ function WanderCard({ type, items }) {
       </div>
       <div className="fd-wcard-body">
         <span className="fd-wcard-type">{typeLabels[type]}</span>
-        {item.url ? (
+        {item.readOnSite && item.nid ? (
+          <button id={`wcard-${type}-link`} className="fd-wcard-title read-inline"
+            data-nid={item.nid} data-type={type === 'newsletter' ? 'post' : 'story'}
+            data-t={item.t} data-meta="" data-url={item.url || ''}>
+            {item.t}
+          </button>
+        ) : item.url ? (
           <a id={`wcard-${type}-link`} href={item.url} className="fd-wcard-title"
              {...(isExt ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
             {item.t}
@@ -209,11 +216,11 @@ export default async function FrontDoor() {
   for (const s of data.stories) {
     if (s.f === 'Anthology') continue;
     for (const th of (s.thread || []))
-      _add(th, { type: 'STORY', t: s.t, url: s.url, d: s.d, why: s.why || '' });
+      _add(th, { type: 'STORY', t: s.t, url: s.url, d: s.d, why: s.why || '', nid: s.nid, readOnSite: s.readOnSite || false });
   }
   for (const p of data.posts) {
     for (const th of (p.thread || []))
-      _add(th, { type: 'NEWSLETTER', t: p.t, url: p.url, d: p.d, why: p.why || '' });
+      _add(th, { type: 'NEWSLETTER', t: p.t, url: p.url, d: p.d, why: p.why || '', nid: p.nid, readOnSite: p.readOnSite || false });
   }
   for (const b of notionBooks) {
     for (const th of (b.thread || []))
@@ -247,7 +254,7 @@ export default async function FrontDoor() {
       .replace(/^\[(?:Essay|Short Story)\]\s*/i, '')
       .trim();
     const makeItems = type => (byType[type] || []).slice(0, 12).map(item => ({
-      t: stripTitle(item.t), url: item.url, why: item.why,
+      t: stripTitle(item.t), url: item.url, why: item.why, nid: item.nid, readOnSite: item.readOnSite || false,
     }));
 
     const story      = makeItems('STORY');
@@ -285,7 +292,7 @@ export default async function FrontDoor() {
     const resolve = (ids, type) => ids.flatMap(id => {
       const item = type === 'story' ? storyById.get(norm(id)) : postById.get(norm(id));
       return item
-        ? [{ type, title: item.t, url: item.url, thread: item.thread || [], subjects: item.subjects || [] }]
+        ? [{ type, title: item.t, url: item.url, nid: item.nid, readOnSite: item.readOnSite || false, thread: item.thread || [], subjects: item.subjects || [] }]
         : [];
     });
     const allPieces = [...resolve(j.piecesIds, 'story'), ...resolve(j.newsletterIds, 'post')];
@@ -310,8 +317,9 @@ export default async function FrontDoor() {
       .filter(item => !allPieceUrls.has(item.url) &&
         (item.thread?.some(t => pieceTags.thread.has(t)) || item.subjects?.some(s => pieceTags.subjects.has(s))))
       .slice(0, 3)
-      .map(item => ({ type: item._type, title: item.t, url: item.url }));
+      .map(item => ({ type: item._type, title: item.t, url: item.url, nid: item.nid, readOnSite: item.readOnSite || false }));
 
+    const pickPiece = p => ({ type: p.type, title: p.title, url: p.url, nid: p.nid, readOnSite: p.readOnSite || false });
     return {
       slug:            slugify(j.name),
       question:        j.question,
@@ -326,9 +334,9 @@ export default async function FrontDoor() {
       problemQuestion: j.problemQuestion || '',
       fixText:         j.fixText         || '',
       fixQuestion:     j.fixQuestion     || '',
-      trapPieces:      trapPieces.map(({ type, title, url }) => ({ type, title, url })),
-      keyPieces:       keyPieces.map(({ type, title, url }) => ({ type, title, url })),
-      morePieces:      [...remaining.map(({ type, title, url }) => ({ type, title, url })), ...extra],
+      trapPieces:      trapPieces.map(pickPiece),
+      keyPieces:       keyPieces.map(pickPiece),
+      morePieces:      [...remaining.map(pickPiece), ...extra],
     };
   });
 
@@ -550,6 +558,7 @@ export default async function FrontDoor() {
         </a>
       </nav>
 
+      <ReaderPanel />
       <script
         id="wander-data"
         type="application/json"
@@ -560,6 +569,7 @@ export default async function FrontDoor() {
         type="application/json"
         dangerouslySetInnerHTML={{ __html: journeyJson }}
       />
+      <Script src="/reader.js" strategy="afterInteractive" />
       <Script src="/home.js" strategy="afterInteractive" />
     </>
   );
