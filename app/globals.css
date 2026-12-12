@@ -889,7 +889,8 @@ body:has([data-nook]){background:#0d1829}
 .fd-theme-btn:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
 
 /* ── Hero ── */
-.fd-hero{display:grid;grid-template-columns:1fr 1fr;gap:clamp(32px,5vw,64px);align-items:center;padding-top:clamp(48px,6vw,80px);padding-bottom:clamp(48px,6vw,80px)}
+.fd-hero{padding-top:clamp(48px,6vw,80px);padding-bottom:clamp(48px,6vw,80px)}
+.fd-hero-left{max-width:640px}
 .fd-h1{font:800 clamp(36px,5vw,56px)/1.1 'Libre Franklin',system-ui,sans-serif;margin:0 0 8px;text-wrap:balance}
 .fd-hero-slot{display:block;white-space:nowrap}
 .fd-hero-tail{display:block}
@@ -919,8 +920,7 @@ body:has([data-nook]){background:#0d1829}
 .fd-btn-outlined:hover{border-color:var(--accent);color:var(--accent)}
 .fd-btn-outlined:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
 
-/* ── Hero scene (right column) ── */
-.fd-hero-right{display:flex;justify-content:center;align-items:flex-start}
+/* ── Scene (welcome overlay) ── */
 .fd-scene{width:100%;max-width:420px;border-radius:16px;overflow:hidden;display:block}
 .fd-scene svg{width:100%;height:auto;display:block}
 
@@ -1067,8 +1067,7 @@ body:has([data-nook]){background:#0d1829}
 /* ── Mobile overrides ── */
 @media(max-width:768px){
   .fd-header .fd-nav{display:none}
-  .fd-hero{grid-template-columns:1fr;padding-bottom:80px}
-  .fd-scene{width:100%;max-width:100%;height:auto}
+  .fd-hero{padding-bottom:80px}
   .fd-hero-actions{flex-direction:column}
   .fd-hero-actions .fd-btn-primary,
   .fd-hero-actions .fd-btn-outlined{width:100%}

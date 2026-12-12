@@ -406,7 +406,6 @@ export default async function FrontDoor() {
 
       {/* ── Hero ── */}
       <section className="fd-hero band">
-        {/* Left column */}
         <div className="fd-hero-left">
           <HeroLine className="fd-h1" />
           <p className="fd-subline">Engineer and writer. I&apos;m curious how things work, and why they go wrong.</p>
@@ -422,10 +421,7 @@ export default async function FrontDoor() {
           />
         </div>
 
-        {/* Right column — SVG scene */}
-        <div className="fd-hero-right">
-          <HeroScene />
-        </div>
+        {/* PORTRAIT SLOT: add photo here later */}
       </section>
 
       {/* ── A few ways in ── */}
