@@ -32,7 +32,7 @@ export default async function HomeOgImage() {
     const wStr = metrics.words >= 1000 ? `${Math.round(metrics.words / 1000)}k` : String(metrics.words);
     parts.push(`${wStr} words`);
   }
-  parts.push(`${metrics.longestRun} weeks in a row`);
+  parts.push(`${metrics.weeksPublished} consecutive Mondays`);
   const subtitle = parts.join(' · ');
 
   const today = new Date().toISOString().slice(0, 10);
