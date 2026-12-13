@@ -3,7 +3,9 @@ import { getLibrary, getJourneys } from '../../lib/notion';
 import { classifyTowns, TOWNS } from '../../lib/towns';
 import questions from '../../data/questions-train.json';
 import journeyQs from '../../data/questions.json';
+import threadQs from '../../data/thread-questions.json';
 import { copy } from '../../data/copy';
+import ReaderPanel from '../../components/ReaderPanel';
 
 export const revalidate = 3600;
 
@@ -80,7 +82,7 @@ export default async function TrainPage() {
     const resolve = (ids, type) => ids.flatMap(id => {
       const item = type === 'story' ? storyById.get(norm(id)) : postById.get(norm(id));
       return item
-        ? [{ type, title: item.t, url: item.url, thread: item.thread || [], subjects: item.subjects || [] }]
+        ? [{ type, title: item.t, url: item.url, nid: item.nid, readOnSite: item.readOnSite || false, thread: item.thread || [], subjects: item.subjects || [] }]
         : [];
     });
     const allPieces = [...resolve(j.piecesIds, 'story'), ...resolve(j.newsletterIds, 'post')];
@@ -99,7 +101,8 @@ export default async function TrainPage() {
       .filter(item => !allPieceUrls.has(item.url) &&
         (item.thread?.some(t => pieceTags.thread.has(t)) || item.subjects?.some(s => pieceTags.subjects.has(s))))
       .slice(0, 3)
-      .map(item => ({ type: item._type, title: item.t, url: item.url }));
+      .map(item => ({ type: item._type, title: item.t, url: item.url, nid: item.nid, readOnSite: item.readOnSite || false }));
+    const pickPiece = p => ({ type: p.type, title: p.title, url: p.url, nid: p.nid, readOnSite: p.readOnSite || false });
     return {
       slug:            slugify(j.name),
       name:            j.name,
@@ -115,9 +118,9 @@ export default async function TrainPage() {
       problemQuestion: j.problemQuestion || '',
       fixText:         j.fixText         || '',
       fixQuestion:     j.fixQuestion     || '',
-      trapPieces:      trapPieces.map(({ type, title, url }) => ({ type, title, url })),
-      keyPieces:       keyPieces.map(({ type, title, url }) => ({ type, title, url })),
-      morePieces:      [...remaining.map(({ type, title, url }) => ({ type, title, url })), ...extra],
+      trapPieces:      trapPieces.map(pickPiece),
+      keyPieces:       keyPieces.map(pickPiece),
+      morePieces:      [...remaining.map(pickPiece), ...extra],
     };
   });
 
@@ -129,6 +132,8 @@ export default async function TrainPage() {
         id: 's-' + (s.w || s.t.slice(0, 20).replace(/[^a-z0-9]/gi, '-').toLowerCase()),
         t: s.t, w: s.w, f: s.f, wc: s.wc || 0, d: s.d,
         url: s.url, aw: s.aw || '', fav: s.fav || false,
+        nid: s.nid, readOnSite: s.readOnSite || false,
+        thread: s.thread || [],
         towns,
       };
     })
@@ -142,6 +147,7 @@ export default async function TrainPage() {
     ),
     journeys:         enrichedJourneys.length >= 3 ? enrichedJourneys : [],
     journeyQuestions: journeyQs,
+    threadQuestions:  threadQs,
     trainCopy:        copy.train,
   };
   const json = JSON.stringify(trainData).replace(/</g, '\\u003c');
@@ -158,6 +164,7 @@ export default async function TrainPage() {
           <a href="/train" aria-current="page">Train</a>
           <a href="/library">Library</a>
           <a href="/lab">Lab</a>
+          <a href="/nook">Nook</a>
         </nav>
         <button id="train-theme" aria-label="Switch theme" className="train-theme-btn">
           <svg id="t-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
@@ -214,9 +221,10 @@ export default async function TrainPage() {
           <div className="ride-layout">
             <div className="ride-main">
               <div id="current-stop" />
+              <div id="journey-q-card" />
               <div id="out-window" />
               <div className="next-dep-wrap" id="next-dep-wrap">
-                <p className="section-label">Next departures</p>
+                <p className="section-label">Or change trains</p>
                 <div className="next-departures" id="next-departures" />
               </div>
             </div>
@@ -258,10 +266,15 @@ export default async function TrainPage() {
         <a href="/train" aria-current="page">Train</a>
         <a href="/library">Library</a>
         <a href="/lab">Lab</a>
+        <a href="/nook">Nook</a>
       </nav>
 
+      {/* Strip stray ?tab= forwarded by /library redirect */}
+      <script dangerouslySetInnerHTML={{ __html: `if(new URLSearchParams(location.search).has('tab')){history.replaceState({},'',location.pathname+(location.hash||''));}` }} />
+      <ReaderPanel />
       <script id="train-data" type="application/json" dangerouslySetInnerHTML={{ __html: json }} />
-      <Script src="/train.js" strategy="afterInteractive" />
+      <Script src="/reader.js" strategy="afterInteractive" />
+      <Script src="/train.js"  strategy="afterInteractive" />
     </>
   );
 }

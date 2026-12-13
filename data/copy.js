@@ -31,4 +31,18 @@ export const copy = {
   libraryPill:      "Browse →",
   labSentence:      "See what I'm experimenting on: every tool and product I've built, laid out like film posters.",
   labPill:          "Peek inside →",
+
+  nook: {
+    eyebrow:   'THE READING NOOK',
+    lines:     [
+      'A place to read, work or unwind.',
+      'Rain at the window and a lamp by the chair. Add music if you like.',
+    ],
+    enterBtn:  'Pick something to read →',
+    pickLabel: 'Pick something to read',
+    backBtn:   '← Back',
+    leaveBtn:  'Leave the nook',
+    rainBtn:   'Just sit in the rain',
+    rainNote:  'Bring your own book.',
+  },
 };

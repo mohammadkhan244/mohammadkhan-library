@@ -4,7 +4,12 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build",
-    "start": "next start"
+    "start": "next start",
+    "audit": "node scripts/audit-pages.mjs",
+    "audit:before": "node scripts/audit-pages.mjs --label=before",
+    "audit:after": "node scripts/audit-pages.mjs --label=after",
+    "books:reconcile": "node scripts/reconcile-books.mjs",
+    "books:import": "node scripts/import-storygraph.mjs"
   },
   "dependencies": {
     "next": "^15.5.29",

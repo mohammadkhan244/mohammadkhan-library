@@ -5,6 +5,8 @@ import { getLibrary } from '../../lib/notion';
 import { computeMetrics } from '../../lib/metrics';
 import { benchmarks } from '../../lib/benchmarks';
 import { classifyStory, classifyPost } from '../../lib/dewey';
+import ReaderPanel from '../../components/ReaderPanel';
+import SiteQuote from '../../components/SiteQuote';
 
 export const revalidate = 3600;
 
@@ -21,9 +23,30 @@ function loadBooks() {
   }
 }
 
+const normalizeTitle = t => (t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+
+function buildShelfBooks(notionBooks, staticBooks) {
+  if (!notionBooks.length) return staticBooks;
+  const bjMap = {};
+  for (const b of staticBooks) bjMap[normalizeTitle(b.title)] = b;
+  return notionBooks.map(nb => {
+    const bj = bjMap[normalizeTitle(nb.t)];
+    return {
+      title:    nb.t,
+      authors:  nb.author || bj?.authors || '',
+      rating:   nb.rating || bj?.rating  || 0,
+      lastRead: nb.d      || bj?.lastRead || '',
+      wc:       nb.wc     || 0,
+      pages:    nb.pages  || 0,
+    };
+  });
+}
+
 export default async function LibraryPage() {
   const data = await getLibrary();
-  const books = loadBooks();
+  const staticBooks = loadBooks();
+  // Notion books are the primary shelf source; fall closed to books.json.
+  const books = buildShelfBooks(data.notionBooks || [], staticBooks);
   const metrics = computeMetrics({
     stories: data.stories,
     posts: data.posts,
@@ -46,7 +69,6 @@ export default async function LibraryPage() {
 
   const metricCards = [
     { key: 'wp', raw: metrics.weeksPublished, val: fmtNum(metrics.weeksPublished), label: bm.weeksPublished?.label, cmp: bm.weeksPublished?.comparison },
-    { key: 'lr', raw: metrics.longestRun,     val: fmtNum(metrics.longestRun),     label: bm.longestRun?.label,     cmp: bm.longestRun?.comparison },
     { key: 'wc', raw: metrics.words,          val: fmtNum(metrics.words),          label: bm.words?.label,          cmp: bm.words?.comparison },
     { key: 'sc', raw: metrics.stories,        val: fmtNum(metrics.stories),        label: bm.stories?.label,        cmp: bm.stories?.comparison },
     { key: 'aw', raw: metrics.avgWords,       val: fmtNum(metrics.avgWords),       label: bm.avgWords?.label,       cmp: bm.avgWords?.comparison },
@@ -65,6 +87,7 @@ export default async function LibraryPage() {
           <a href="/train">Train</a>
           <a href="/library" aria-current="page">Library</a>
           <a href="/lab">Lab</a>
+          <a href="/nook">Nook</a>
         </nav>
         <button id="theme-toggle" aria-label="Switch theme" className="train-theme-btn">
           <svg id="icon-sun" width="16" height="16" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true"><circle cx="12" cy="12" r="5"/><line x1="12" y1="1" x2="12" y2="3"/><line x1="12" y1="21" x2="12" y2="23"/><line x1="4.22" y1="4.22" x2="5.64" y2="5.64"/><line x1="18.36" y1="18.36" x2="19.78" y2="19.78"/><line x1="1" y1="12" x2="3" y2="12"/><line x1="21" y1="12" x2="23" y2="12"/><line x1="4.22" y1="19.78" x2="5.64" y2="18.36"/><line x1="18.36" y1="5.64" x2="19.78" y2="4.22"/></svg>
@@ -73,13 +96,6 @@ export default async function LibraryPage() {
       </div>
 
       <header className="band">
-        <div className="hd-row">
-          <div>
-            <h1>Mohammad Khan</h1>
-            <p className="lede">Engineer and writer. I&apos;m curious how things work, and why they go wrong. One story a week since 2020. No likes, no comments — if something here helped you, share it with someone it&apos;ll help too.</p>
-          </div>
-        </div>
-
         {metricCards.length > 0 && (
           <section className="m-stats" aria-label="Library by the numbers">
             {metricCards.map(({ key, val, label, cmp }) => (
@@ -130,11 +146,7 @@ export default async function LibraryPage() {
         <div className="in">
           <a href="#writing">Newsletter</a>
           <a href="#stories">Stacks</a>
-          <a href="/train">Train of thought</a>
-          <a href="/nook">Nook</a>
-          <a href="#tools">Tools</a>
-          <a href="#projects">Projects</a>
-          <a href="#bookshelf">Bookshelf</a>
+          <a href="#bookshelf">Books I&apos;ve read</a>
         </div>
       </nav>
 
@@ -171,6 +183,9 @@ export default async function LibraryPage() {
 
       <footer className="band">Posts open on Substack; stories open in my Notion Story Database.{data.live ? '' : ' (Snapshot — live sync starts once NOTION_TOKEN is set.)'}</footer>
       <div className="toast" id="toast" role="status" />
+      <ReaderPanel />
+
+      <SiteQuote variant="footer" />
 
       {/* ── Mobile bottom tabs ── */}
       <nav className="train-tabs" aria-label="Pages">
@@ -178,10 +193,15 @@ export default async function LibraryPage() {
         <a href="/train">Train</a>
         <a href="/library" aria-current="page">Library</a>
         <a href="/lab">Lab</a>
+        <a href="/nook">Nook</a>
       </nav>
 
+      {/* Redirect old Library tab links that now live elsewhere */}
+      <script dangerouslySetInnerHTML={{ __html: `(function(){var h=decodeURIComponent(location.hash.slice(1));var sp=new URLSearchParams(location.search);var t=sp.get('tab')||h;if(t==='projects'){location.replace('/lab#projects');}else if(t==='tools'){location.replace('/lab#tools');}else if(t==='nook'){location.replace('/nook');}else if(t==='train'){location.replace('/train');}})();` }} />
+
       <script id="data" type="application/json" dangerouslySetInnerHTML={{ __html: json }} />
-      <Script src="/app.js" strategy="afterInteractive" />
+      <Script src="/reader.js" strategy="afterInteractive" />
+      <Script src="/app.js"    strategy="afterInteractive" />
     </>
   );
 }

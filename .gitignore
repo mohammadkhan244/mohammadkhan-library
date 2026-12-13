@@ -5,3 +5,7 @@ node_modules
 .claude
 data/storygraph.csv
 _scratch/
+audit/
+*.log
+audit-report*.md
+books-reconcile.md

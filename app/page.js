@@ -1,7 +1,8 @@
 import Script from 'next/script';
 import { getLibrary, getNotionBooks, getJourneys } from '../lib/notion';
-import HeroScene from '../components/HeroScene';
 import HeroLine from '../components/HeroLine';
+import SiteQuote from '../components/SiteQuote';
+import ReaderPanel from '../components/ReaderPanel';
 import { copy } from '../data/copy';
 import threadQuestions from '../data/thread-questions.json';
 import siteData from '../data/site.json';
@@ -31,6 +32,45 @@ function normalizeTitle(t) {
     .toLowerCase()
     .replace(/[^a-z0-9]+/g, ' ')
     .trim();
+}
+
+// ── Subscribe pill ────────────────────────────────────────────
+
+function SubscribePill({ newsletterUrl, subscribers, labelId }) {
+  if (!newsletterUrl) return null;
+  return (
+    <div className="subscribe-pill-wrap">
+      <form
+        className="subscribe-pill"
+        action={`${newsletterUrl}/api/v1/free?nojs=true`}
+        method="post"
+        target="_blank"
+        rel="noopener"
+      >
+        <input type="hidden" name="first_url" value={`${newsletterUrl}/`} />
+        <input type="hidden" name="source" value="subscribe-page" />
+        <label htmlFor={labelId} className="sr-only">Your email address</label>
+        <input
+          id={labelId}
+          type="email"
+          name="email"
+          required
+          autoComplete="email"
+          placeholder="Your email address"
+          className="sub-email"
+        />
+        <button type="submit" className="sub-btn">
+          Subscribe
+          <span className="sr-only"> (opens in a new tab)</span>
+        </button>
+      </form>
+      {subscribers != null && (
+        <p className="sub-count">
+          {subscribers} readers get new stories and essays by email.
+        </p>
+      )}
+    </div>
+  );
 }
 
 // ── SVG tiles for "A few ways in" ─────────────────────────────
@@ -128,7 +168,13 @@ function WanderCard({ type, items }) {
       </div>
       <div className="fd-wcard-body">
         <span className="fd-wcard-type">{typeLabels[type]}</span>
-        {item.url ? (
+        {item.readOnSite && item.nid ? (
+          <button id={`wcard-${type}-link`} className="fd-wcard-title read-inline"
+            data-nid={item.nid} data-type={type === 'newsletter' ? 'post' : 'story'}
+            data-t={item.t} data-meta="" data-url={item.url || ''}>
+            {item.t}
+          </button>
+        ) : item.url ? (
           <a id={`wcard-${type}-link`} href={item.url} className="fd-wcard-title"
              {...(isExt ? { target: '_blank', rel: 'noopener noreferrer' } : {})}>
             {item.t}
@@ -170,11 +216,11 @@ export default async function FrontDoor() {
   for (const s of data.stories) {
     if (s.f === 'Anthology') continue;
     for (const th of (s.thread || []))
-      _add(th, { type: 'STORY', t: s.t, url: s.url, d: s.d, why: s.why || '' });
+      _add(th, { type: 'STORY', t: s.t, url: s.url, d: s.d, why: s.why || '', nid: s.nid, readOnSite: s.readOnSite || false });
   }
   for (const p of data.posts) {
     for (const th of (p.thread || []))
-      _add(th, { type: 'NEWSLETTER', t: p.t, url: p.url, d: p.d, why: p.why || '' });
+      _add(th, { type: 'NEWSLETTER', t: p.t, url: p.url, d: p.d, why: p.why || '', nid: p.nid, readOnSite: p.readOnSite || false });
   }
   for (const b of notionBooks) {
     for (const th of (b.thread || []))
@@ -208,7 +254,7 @@ export default async function FrontDoor() {
       .replace(/^\[(?:Essay|Short Story)\]\s*/i, '')
       .trim();
     const makeItems = type => (byType[type] || []).slice(0, 12).map(item => ({
-      t: stripTitle(item.t), url: item.url, why: item.why,
+      t: stripTitle(item.t), url: item.url, why: item.why, nid: item.nid, readOnSite: item.readOnSite || false,
     }));
 
     const story      = makeItems('STORY');
@@ -246,7 +292,7 @@ export default async function FrontDoor() {
     const resolve = (ids, type) => ids.flatMap(id => {
       const item = type === 'story' ? storyById.get(norm(id)) : postById.get(norm(id));
       return item
-        ? [{ type, title: item.t, url: item.url, thread: item.thread || [], subjects: item.subjects || [] }]
+        ? [{ type, title: item.t, url: item.url, nid: item.nid, readOnSite: item.readOnSite || false, thread: item.thread || [], subjects: item.subjects || [] }]
         : [];
     });
     const allPieces = [...resolve(j.piecesIds, 'story'), ...resolve(j.newsletterIds, 'post')];
@@ -271,8 +317,9 @@ export default async function FrontDoor() {
       .filter(item => !allPieceUrls.has(item.url) &&
         (item.thread?.some(t => pieceTags.thread.has(t)) || item.subjects?.some(s => pieceTags.subjects.has(s))))
       .slice(0, 3)
-      .map(item => ({ type: item._type, title: item.t, url: item.url }));
+      .map(item => ({ type: item._type, title: item.t, url: item.url, nid: item.nid, readOnSite: item.readOnSite || false }));
 
+    const pickPiece = p => ({ type: p.type, title: p.title, url: p.url, nid: p.nid, readOnSite: p.readOnSite || false });
     return {
       slug:            slugify(j.name),
       question:        j.question,
@@ -287,9 +334,9 @@ export default async function FrontDoor() {
       problemQuestion: j.problemQuestion || '',
       fixText:         j.fixText         || '',
       fixQuestion:     j.fixQuestion     || '',
-      trapPieces:      trapPieces.map(({ type, title, url }) => ({ type, title, url })),
-      keyPieces:       keyPieces.map(({ type, title, url }) => ({ type, title, url })),
-      morePieces:      [...remaining.map(({ type, title, url }) => ({ type, title, url })), ...extra],
+      trapPieces:      trapPieces.map(pickPiece),
+      keyPieces:       keyPieces.map(pickPiece),
+      morePieces:      [...remaining.map(pickPiece), ...extra],
     };
   });
 
@@ -303,21 +350,55 @@ export default async function FrontDoor() {
       {/* ── Welcome overlay ── */}
       {siteData.subscribers != null && (
         <div id="welcome-overlay" className="welcome-overlay" role="dialog" aria-modal="true" aria-labelledby="welcome-h1">
-          <p className="welcome-label">Mohammad Khan · Library</p>
-          <div className="welcome-layout">
-            <div className="welcome-art" aria-hidden="true">
-              <HeroScene />
+          {/* Top bar: label left, subscribe pill right */}
+          <div className="welcome-bar">
+            <p className="welcome-label">Mohammad Khan · Library</p>
+            <div className="welcome-bar-right">
+              <button type="button" className="welcome-sub-trigger" aria-expanded="false" aria-controls="welcome-sub-panel">
+                Subscribe
+              </button>
+              <div id="welcome-sub-panel" className="welcome-sub-panel" hidden>
+                <p className="welcome-sub-count">
+                  {siteData.subscribers} readers get new stories and essays by email.
+                </p>
+                <form
+                  className="subscribe-pill"
+                  action={`${siteData.newsletterUrl}/api/v1/free?nojs=true`}
+                  method="post"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <input type="hidden" name="first_url" value={`${siteData.newsletterUrl}/`} />
+                  <input type="hidden" name="source" value="subscribe-page" />
+                  <label htmlFor="sub-email-overlay" className="sr-only">Your email address</label>
+                  <input
+                    id="sub-email-overlay"
+                    type="email"
+                    name="email"
+                    required
+                    autoComplete="email"
+                    placeholder="Your email address"
+                    className="sub-email"
+                  />
+                  <button type="submit" className="sub-btn">
+                    Subscribe<span className="sr-only"> (opens in a new tab)</span>
+                  </button>
+                </form>
+                <button type="button" className="welcome-sub-close" aria-label="Close">✕</button>
+              </div>
             </div>
+          </div>
+          {/* Body: scrollable, centres when it fits */}
+          <div className="welcome-inner">
             <div className="welcome-text">
               <p className="welcome-eyebrow">{copy.welcome.eyebrow}</p>
               <HeroLine id="welcome-h1" className="welcome-h1" />
               <p className="welcome-body">{copy.welcome.body}</p>
               <p className="welcome-signoff">{copy.welcome.signoffText}<em>{copy.welcome.signoffName}</em></p>
-              <div className="welcome-box">
+              <div className="welcome-cta-row">
                 <button id="welcome-start" type="button" className="welcome-btn-cta">{copy.startWandering}</button>
-                <span className="welcome-count">{copy.subscribers.replace('{n}', siteData.subscribers)}</span>
               </div>
-              <a id="welcome-skip" href="/library" className="welcome-skip">{copy.skipTour}</a>
+              <SiteQuote variant="hero" />
             </div>
           </div>
         </div>
@@ -330,6 +411,7 @@ export default async function FrontDoor() {
           <a href="/train">Train of Thought</a>
           <a href="/library">Library</a>
           <a href="/lab">Lab</a>
+          <a href="/nook">Nook</a>
           <a href="/work">Work with me</a>
         </nav>
         <button id="theme-toggle" className="fd-theme-btn" aria-label="Switch theme">
@@ -354,7 +436,6 @@ export default async function FrontDoor() {
 
       {/* ── Hero ── */}
       <section className="fd-hero band">
-        {/* Left column */}
         <div className="fd-hero-left">
           <HeroLine className="fd-h1" />
           <p className="fd-subline">Engineer and writer. I&apos;m curious how things work, and why they go wrong.</p>
@@ -363,12 +444,14 @@ export default async function FrontDoor() {
             <a href="#wander" className="fd-btn-primary">{copy.startWandering} →</a>
             <a href="/work"   className="fd-btn-outlined">Work with me →</a>
           </div>
+          <SubscribePill
+            newsletterUrl={siteData.newsletterUrl}
+            subscribers={siteData.subscribers}
+            labelId="sub-email-hero"
+          />
         </div>
 
-        {/* Right column — SVG scene */}
-        <div className="fd-hero-right">
-          <HeroScene />
-        </div>
+        {/* PORTRAIT SLOT: add photo here later */}
       </section>
 
       {/* ── A few ways in ── */}
@@ -457,6 +540,8 @@ export default async function FrontDoor() {
         <p className="fd-footer-byline">{copy.footer}</p>
       </footer>
 
+      <SiteQuote variant="footer" />
+
       {/* ── Mobile bottom tab bar ── */}
       <nav className="fd-tabs" aria-label="Pages">
         <a href="/" aria-current="page">
@@ -492,8 +577,16 @@ export default async function FrontDoor() {
           </svg>
           Lab
         </a>
+        <a href="/nook">
+          <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor"
+               strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+            <path d="M21 12.79A9 9 0 1 1 11.21 3 7 7 0 0 0 21 12.79z"/>
+          </svg>
+          Nook
+        </a>
       </nav>
 
+      <ReaderPanel />
       <script
         id="wander-data"
         type="application/json"
@@ -504,6 +597,7 @@ export default async function FrontDoor() {
         type="application/json"
         dangerouslySetInnerHTML={{ __html: journeyJson }}
       />
+      <Script src="/reader.js" strategy="afterInteractive" />
       <Script src="/home.js" strategy="afterInteractive" />
     </>
   );

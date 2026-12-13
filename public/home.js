@@ -3,7 +3,6 @@
   if (document.documentElement.dataset.welcome !== '1') return;
   var overlay  = document.getElementById('welcome-overlay');
   var startBtn = document.getElementById('welcome-start');
-  var skipLink = document.getElementById('welcome-skip');
   if (!overlay || !startBtn) return;
 
   startBtn.focus();
@@ -36,30 +35,51 @@
 
   startBtn.addEventListener('click', function () { closeOverlay(true); });
 
-  if (skipLink) {
-    skipLink.addEventListener('click', function () {
-      try { localStorage.setItem('welcomed', '1'); } catch (_) {}
-      /* natural navigation to /library proceeds via href */
-    });
-  }
-
   document.addEventListener('keydown', function (e) {
     if (document.documentElement.dataset.welcome !== '1') return;
     if (e.key === 'Escape') { e.preventDefault(); closeOverlay(true); }
   });
 
-  /* Tab trap: cycle between the two controls only */
+  /* Tab trap: cycle within all visible focusable elements in the overlay */
   overlay.addEventListener('keydown', function (e) {
     if (e.key !== 'Tab') return;
-    var focusable = [startBtn, skipLink].filter(Boolean);
-    if (focusable.length < 2) return;
-    var first = focusable[0], last = focusable[focusable.length - 1];
+    var sel = 'button:not([disabled]),input:not([disabled]):not([type=hidden]),a[href],[tabindex]:not([tabindex="-1"])';
+    var els = Array.from(overlay.querySelectorAll(sel)).filter(function (el) {
+      return !el.closest('[hidden]') && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden';
+    });
+    if (els.length < 2) return;
+    var first = els[0], last = els[els.length - 1];
     if (e.shiftKey && document.activeElement === first) {
       e.preventDefault(); last.focus();
     } else if (!e.shiftKey && document.activeElement === last) {
       e.preventDefault(); first.focus();
     }
   });
+
+  /* Subscribe pill in top bar */
+  var subTrigger = document.querySelector('.welcome-sub-trigger');
+  var subPanel   = document.getElementById('welcome-sub-panel');
+  var subClose   = document.querySelector('.welcome-sub-close');
+  var subField   = document.getElementById('sub-email-overlay');
+
+  if (subTrigger && subPanel) {
+    function openSub() {
+      subPanel.hidden = false;
+      subTrigger.hidden = true;
+      if (subField) subField.focus();
+    }
+    function closeSub() {
+      subPanel.hidden = true;
+      subTrigger.hidden = false;
+      subTrigger.focus();
+    }
+    subTrigger.addEventListener('click', openSub);
+    if (subClose) subClose.addEventListener('click', closeSub);
+    /* Esc inside the panel closes only the panel, not the whole overlay */
+    subPanel.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.stopPropagation(); closeSub(); }
+    });
+  }
 })();
 
 /* home.js — front door interactivity */
@@ -160,14 +180,21 @@
       ? '<button class="fd-wcard-another" data-another="' + type + '" aria-label="' + ariaLabel
           + '" type="button">Another ↻</button>'
       : '';
+    var readerType = type === 'newsletter' ? 'post' : 'story';
+    var titleEl = (item.readOnSite && item.nid && type !== 'book')
+      ? '<button id="wcard-' + type + '-link" class="fd-wcard-title read-inline"'
+          + ' data-nid="' + esc(item.nid) + '" data-type="' + readerType + '"'
+          + ' data-t="' + esc(item.t) + '" data-meta="" data-url="' + esc(item.url || '') + '">'
+          + esc(item.t) + '</button>'
+      : '<a id="wcard-' + type + '-link" href="' + esc(item.url || '#')
+          + '" class="fd-wcard-title"' + extAttrs + '>' + esc(item.t)
+          + (isExt ? '<span class="sr-only"> (opens in a new tab)</span>' : '') + '</a>';
     return (
       '<div class="fd-wcard" data-card-type="' + type + '">' +
         '<div class="fd-wcard-top fd-wcard-top--' + type + '">' + MARKS[type] + '</div>' +
         '<div class="fd-wcard-body">' +
           '<span class="fd-wcard-type">' + label + '</span>' +
-          '<a id="wcard-' + type + '-link" href="' + esc(item.url || '#')
-            + '" class="fd-wcard-title"' + extAttrs + '>' + esc(item.t)
-            + (isExt ? '<span class="sr-only"> (opens in a new tab)</span>' : '') + '</a>' +
+          titleEl +
           whyHtml +
         '</div>' +
         '<div class="fd-wcard-foot">' +
@@ -368,17 +395,27 @@
   /* Piece row HTML */
   function pieceRowHtml(p) {
     var chip = CHIP[p.type] || '#888';
+    var readerType = p.type === 'post' ? 'post' : 'story';
+    var titleEl = p.readOnSite && p.nid
+      ? '<button class="fd-journey-piece-title read-inline"'
+          + ' data-nid="' + esc(p.nid) + '" data-type="' + readerType + '"'
+          + ' data-t="' + esc(p.title) + '" data-meta="" data-url="' + esc(p.url || '') + '">'
+          + esc(p.title) + '</button>'
+      : '<a href="' + esc(p.url) + '" class="fd-journey-piece-title"'
+          + ' target="_blank" rel="noopener noreferrer">'
+          + esc(p.title) + '<span class="sr-only"> (opens in a new tab)</span></a>';
+    var readEl = p.readOnSite && p.nid
+      ? '<button class="fd-journey-piece-read read-inline"'
+          + ' data-nid="' + esc(p.nid) + '" data-type="' + readerType + '"'
+          + ' data-t="' + esc(p.title) + '" data-meta="" data-url="' + esc(p.url || '') + '">'
+          + 'Read</button>'
+      : '<a href="' + esc(p.url) + '" class="fd-journey-piece-read"'
+          + ' target="_blank" rel="noopener noreferrer">'
+          + 'Read<span class="sr-only"> ' + esc(p.title) + ' (opens in a new tab)</span></a>';
     return '<div class="fd-journey-piece-row">'
       + '<span class="fd-journey-piece-chip" style="background:' + chip + '" aria-hidden="true"></span>'
-      + '<a href="' + esc(p.url) + '" class="fd-journey-piece-title"'
-      + ' target="_blank" rel="noopener noreferrer">'
-      + esc(p.title)
-      + '<span class="sr-only"> (opens in a new tab)</span>'
-      + '</a>'
-      + '<a href="' + esc(p.url) + '" class="fd-journey-piece-read"'
-      + ' target="_blank" rel="noopener noreferrer">'
-      + 'Read<span class="sr-only"> ' + esc(p.title) + ' (opens in a new tab)</span>'
-      + '</a>'
+      + titleEl
+      + readEl
       + '</div>';
   }
 
