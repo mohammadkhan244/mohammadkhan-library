@@ -6,6 +6,7 @@ import { computeMetrics } from '../../lib/metrics';
 import { benchmarks } from '../../lib/benchmarks';
 import { classifyStory, classifyPost } from '../../lib/dewey';
 import ReaderPanel from '../../components/ReaderPanel';
+import SiteQuote from '../../components/SiteQuote';
 
 export const revalidate = 3600;
 
@@ -183,6 +184,8 @@ export default async function LibraryPage() {
       <footer className="band">Posts open on Substack; stories open in my Notion Story Database.{data.live ? '' : ' (Snapshot — live sync starts once NOTION_TOKEN is set.)'}</footer>
       <div className="toast" id="toast" role="status" />
       <ReaderPanel />
+
+      <SiteQuote variant="footer" />
 
       {/* ── Mobile bottom tabs ── */}
       <nav className="train-tabs" aria-label="Pages">

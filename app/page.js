@@ -1,6 +1,7 @@
 import Script from 'next/script';
 import { getLibrary, getNotionBooks, getJourneys } from '../lib/notion';
 import HeroLine from '../components/HeroLine';
+import SiteQuote from '../components/SiteQuote';
 import ReaderPanel from '../components/ReaderPanel';
 import { copy } from '../data/copy';
 import threadQuestions from '../data/thread-questions.json';
@@ -349,22 +350,56 @@ export default async function FrontDoor() {
       {/* ── Welcome overlay ── */}
       {siteData.subscribers != null && (
         <div id="welcome-overlay" className="welcome-overlay" role="dialog" aria-modal="true" aria-labelledby="welcome-h1">
-          <p className="welcome-label">Mohammad Khan · Library</p>
-          {/* PORTRAIT SLOT: add photo here later */}
-          <div className="welcome-text">
-            <p className="welcome-eyebrow">{copy.welcome.eyebrow}</p>
-            <HeroLine id="welcome-h1" className="welcome-h1" />
-            <p className="welcome-body">{copy.welcome.body}</p>
-            <p className="welcome-signoff">{copy.welcome.signoffText}<em>{copy.welcome.signoffName}</em></p>
-            <div className="welcome-cta-row">
-              <button id="welcome-start" type="button" className="welcome-btn-cta">{copy.startWandering}</button>
-              <a id="welcome-skip" href="/library" className="welcome-skip">{copy.skipTour}</a>
+          {/* Top bar: label left, subscribe pill right */}
+          <div className="welcome-bar">
+            <p className="welcome-label">Mohammad Khan · Library</p>
+            <div className="welcome-bar-right">
+              <button type="button" className="welcome-sub-trigger" aria-expanded="false" aria-controls="welcome-sub-panel">
+                Subscribe
+              </button>
+              <div id="welcome-sub-panel" className="welcome-sub-panel" hidden>
+                <p className="welcome-sub-count">
+                  {siteData.subscribers} readers get new stories and essays by email.
+                </p>
+                <form
+                  className="subscribe-pill"
+                  action={`${siteData.newsletterUrl}/api/v1/free?nojs=true`}
+                  method="post"
+                  target="_blank"
+                  rel="noopener"
+                >
+                  <input type="hidden" name="first_url" value={`${siteData.newsletterUrl}/`} />
+                  <input type="hidden" name="source" value="subscribe-page" />
+                  <label htmlFor="sub-email-overlay" className="sr-only">Your email address</label>
+                  <input
+                    id="sub-email-overlay"
+                    type="email"
+                    name="email"
+                    required
+                    autoComplete="email"
+                    placeholder="Your email address"
+                    className="sub-email"
+                  />
+                  <button type="submit" className="sub-btn">
+                    Subscribe<span className="sr-only"> (opens in a new tab)</span>
+                  </button>
+                </form>
+                <button type="button" className="welcome-sub-close" aria-label="Close">✕</button>
+              </div>
             </div>
-            <SubscribePill
-              newsletterUrl={siteData.newsletterUrl}
-              subscribers={siteData.subscribers}
-              labelId="sub-email-overlay"
-            />
+          </div>
+          {/* Body: scrollable, centres when it fits */}
+          <div className="welcome-inner">
+            <div className="welcome-text">
+              <p className="welcome-eyebrow">{copy.welcome.eyebrow}</p>
+              <HeroLine id="welcome-h1" className="welcome-h1" />
+              <p className="welcome-body">{copy.welcome.body}</p>
+              <p className="welcome-signoff">{copy.welcome.signoffText}<em>{copy.welcome.signoffName}</em></p>
+              <div className="welcome-cta-row">
+                <button id="welcome-start" type="button" className="welcome-btn-cta">{copy.startWandering}</button>
+              </div>
+              <SiteQuote variant="hero" />
+            </div>
           </div>
         </div>
       )}
@@ -504,6 +539,8 @@ export default async function FrontDoor() {
         </div>
         <p className="fd-footer-byline">{copy.footer}</p>
       </footer>
+
+      <SiteQuote variant="footer" />
 
       {/* ── Mobile bottom tab bar ── */}
       <nav className="fd-tabs" aria-label="Pages">

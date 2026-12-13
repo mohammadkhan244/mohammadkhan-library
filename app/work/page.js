@@ -1,5 +1,6 @@
 import Script from 'next/script';
 import SiteChrome from '../components/SiteChrome';
+import SiteQuote from '../../components/SiteQuote';
 
 const LINKEDIN_URL = 'https://www.linkedin.com/in/mohammadukhan/';
 const SUBSTACK_URL = 'https://mohammadkhan.substack.com/';
@@ -38,6 +39,7 @@ export default function WorkPage() {
           </a>
         </div>
       </main>
+      <SiteQuote variant="footer" />
       <Script src="/theme.js" strategy="afterInteractive" />
     </>
   );

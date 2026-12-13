@@ -2,6 +2,7 @@ import Script from 'next/script';
 import { getSiteContent } from '../../lib/notion';
 import labLines from '../../data/lab-lines.json';
 import SiteChrome from '../components/SiteChrome';
+import SiteQuote from '../../components/SiteQuote';
 
 export const revalidate = 3600;
 
@@ -103,6 +104,8 @@ export default async function LabPage() {
         <div className="count" id="count" />
         <div id="out" />
       </main>
+
+      <SiteQuote variant="footer" />
 
       {/* Reader panel */}
       <div id="reader-panel" className="reader-panel" hidden aria-modal="true" role="dialog" aria-labelledby="reader-title">

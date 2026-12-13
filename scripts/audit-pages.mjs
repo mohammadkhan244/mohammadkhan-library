@@ -300,6 +300,30 @@ async function checkPage(page, route, viewport, theme, screenshotName) {
   if (stopGap) flag(route, viewport, theme, 'STOP_OW_GAP',
     `Gap between #current-stop and #out-window is ${stopGap.gap}px (need ≥24px)`);
 
+  // ── 11. Footer quote: present on required pages, not behind tab bar ──────────
+  const QUOTE_ROUTES = ['/', '/library', '/lab', '/work'];
+  if (QUOTE_ROUTES.includes(route)) {
+    const quoteCheck = await page.evaluate(({ isMobile }) => {
+      const wrap = document.querySelector('.sq-footer-wrap');
+      if (!wrap) return { missing: true };
+      if (!isMobile) return { ok: true };
+      const tabBar = document.querySelector('.train-tabs, .fd-tabs');
+      if (!tabBar || getComputedStyle(tabBar).display === 'none') return { ok: true };
+      window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' });
+      // Check the figure (content), not the wrap (which intentionally extends into tab bar space via padding-bottom)
+      const fig  = wrap.querySelector('figure') ?? wrap;
+      const figR = fig.getBoundingClientRect();
+      const tabR = tabBar.getBoundingClientRect();
+      if (figR.bottom > tabR.top + 2) {
+        return { covered: true, figBottom: Math.round(figR.bottom), tabTop: Math.round(tabR.top) };
+      }
+      return { ok: true };
+    }, { isMobile: viewport === '390' });
+    if (quoteCheck?.missing) flag(route, viewport, theme, 'QUOTE_MISSING', '.sq-footer-wrap not found on required page');
+    if (quoteCheck?.covered) flag(route, viewport, theme, 'QUOTE_BEHIND_TAB',
+      `Quote content bottom ${quoteCheck.figBottom}px > tab bar top ${quoteCheck.tabTop}px`);
+  }
+
   // ── Screenshot (viewport, not full-page) ────────────────────────────────────
   // Scroll back to top for a consistent screenshot.
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -363,6 +387,127 @@ for (const vp of VIEWPORTS) {
   }
 }
 
+// ── Welcome overlay layout checks (5 viewports) ───────────────────────────────
+const WELCOME_CHECK_VPS = [
+  { name: '1280x720',  width: 1280, height: 720 },
+  { name: '1280x800',  width: 1280, height: 800 },
+  { name: '1440x900',  width: 1440, height: 900 },
+  { name: '390x667',   width: 390,  height: 667 },
+  { name: '390x844',   width: 390,  height: 844 },
+];
+
+for (const wvp of WELCOME_CHECK_VPS) {
+  for (const theme of THEMES) {
+    const ctx = await browser.newContext({
+      viewport: { width: wvp.width, height: wvp.height },
+      deviceScaleFactor: 2,
+    });
+    const wPage = await ctx.newPage();
+    await wPage.addInitScript(({ t }) => {
+      try {
+        localStorage.setItem('theme', t);
+        document.documentElement.setAttribute('data-theme', t);
+        localStorage.removeItem('welcomed');
+      } catch (_) {}
+    }, { t: theme });
+    await wPage.goto(BASE_URL + '/', { waitUntil: 'networkidle', timeout: 30_000 });
+    await wPage.waitForTimeout(400);
+
+    process.stdout.write(`  welcome ${wvp.name} ${theme} …`);
+
+    // ── a. First element top ≥ 0 ────────────────────────────────────────────
+    const topCheck = await wPage.evaluate(() => {
+      const overlay = document.getElementById('welcome-overlay');
+      if (!overlay || getComputedStyle(overlay).display === 'none') return { skip: true };
+      const first = overlay.firstElementChild;
+      if (!first) return { noChild: true };
+      const r = first.getBoundingClientRect();
+      return { top: Math.round(r.top), ok: r.top >= -1 };
+    });
+    if (topCheck.noChild)   flag('/', wvp.name, theme, 'WELCOME_NO_CHILD', 'Overlay has no children');
+    else if (topCheck.ok === false) flag('/', wvp.name, theme, 'WELCOME_TOP_CLIPPED', `First element top = ${topCheck.top}px`);
+
+    // ── b. Can scroll to last element ───────────────────────────────────────
+    const scrollCheck = await wPage.evaluate(() => {
+      const overlay = document.getElementById('welcome-overlay');
+      if (!overlay || getComputedStyle(overlay).display === 'none') return { skip: true };
+      const inner = overlay.querySelector('.welcome-inner');
+      if (!inner) return { noInner: true };
+      const last = inner.lastElementChild;
+      if (!last) return { noLastChild: true };
+      last.scrollIntoView({ block: 'end', behavior: 'instant' });
+      const r = last.getBoundingClientRect();
+      return { bottom: Math.round(r.bottom), viewH: window.innerHeight, ok: r.bottom <= window.innerHeight + 2 };
+    });
+    if (scrollCheck.noInner)     flag('/', wvp.name, theme, 'WELCOME_NO_INNER', '.welcome-inner not found');
+    else if (scrollCheck.noLastChild) flag('/', wvp.name, theme, 'WELCOME_NO_LAST', '.welcome-inner has no children');
+    else if (scrollCheck.ok === false) flag('/', wvp.name, theme, 'WELCOME_UNREACHABLE_END',
+      `Last element bottom ${scrollCheck.bottom}px > viewport ${scrollCheck.viewH}px`);
+
+    // ── c. Start wandering button reachable ─────────────────────────────────
+    const startCheck = await wPage.evaluate(() => {
+      const btn = document.getElementById('welcome-start');
+      if (!btn) return { missing: true };
+      btn.scrollIntoView({ block: 'nearest', behavior: 'instant' });
+      const r = btn.getBoundingClientRect();
+      return { top: Math.round(r.top), bottom: Math.round(r.bottom), viewH: window.innerHeight,
+               ok: r.bottom > 0 && r.top < window.innerHeight };
+    });
+    if (startCheck.missing)   flag('/', wvp.name, theme, 'WELCOME_START_MISSING', '#welcome-start not found');
+    else if (!startCheck.ok)  flag('/', wvp.name, theme, 'WELCOME_START_UNREACHABLE',
+      `Start wandering not in viewport (top=${startCheck.top} bottom=${startCheck.bottom} vh=${startCheck.viewH})`);
+
+    // ── d. Subscribe pill opens; field visible and focusable ────────────────
+    const subCheck = await wPage.evaluate(() => new Promise(function (resolve) {
+      var trigger = document.querySelector('.welcome-sub-trigger');
+      if (!trigger) { resolve({ missing: true }); return; }
+      trigger.click();
+      setTimeout(function () {
+        var panel = document.getElementById('welcome-sub-panel');
+        if (!panel || panel.hidden) { resolve({ panelHidden: true }); return; }
+        var field = document.getElementById('sub-email-overlay');
+        if (!field) { resolve({ fieldMissing: true }); return; }
+        var r = field.getBoundingClientRect();
+        var visible  = r.width > 0 && r.height > 0 && r.bottom > 0 && r.top < window.innerHeight;
+        var focusable = !field.disabled && !field.closest('[inert]');
+        resolve({ visible: visible, focusable: focusable, ok: visible && focusable });
+      }, 200);
+    }));
+    if (subCheck.missing)      flag('/', wvp.name, theme, 'WELCOME_SUB_MISSING', '.welcome-sub-trigger not found');
+    else if (subCheck.panelHidden) flag('/', wvp.name, theme, 'WELCOME_SUB_PANEL', 'Panel did not open on trigger click');
+    else if (subCheck.fieldMissing) flag('/', wvp.name, theme, 'WELCOME_SUB_FIELD_MISSING', '#sub-email-overlay not in open panel');
+    else if (!subCheck.ok)     flag('/', wvp.name, theme, 'WELCOME_SUB_FIELD_INVISIBLE',
+      `Email field visible:${subCheck.visible} focusable:${subCheck.focusable}`);
+
+    // ── Screenshots for selected viewports ──────────────────────────────────
+    const SNAP_VPS = ['1280x720', '1280x800', '390x844'];
+    if (SNAP_VPS.includes(wvp.name)) {
+      // Reset: scroll to top, close subscribe panel if open
+      await wPage.evaluate(() => {
+        const inner = document.querySelector('.welcome-inner');
+        if (inner) inner.scrollTop = 0;
+        const panel = document.getElementById('welcome-sub-panel');
+        if (panel && !panel.hidden) panel.hidden = true;
+        const trigger = document.querySelector('.welcome-sub-trigger');
+        if (trigger) trigger.hidden = false;
+      });
+      await wPage.screenshot({ path: join(AUDIT_DIR, `_wov_closed_${wvp.name}_${theme}.png`), fullPage: false });
+
+      // Open subscribe panel, take screenshot
+      await wPage.evaluate(() => {
+        const trigger = document.querySelector('.welcome-sub-trigger');
+        if (trigger && !trigger.hidden) trigger.click();
+      });
+      await wPage.waitForTimeout(200);
+      await wPage.screenshot({ path: join(AUDIT_DIR, `_wov_sub_${wvp.name}_${theme}.png`), fullPage: false });
+    }
+
+    process.stdout.write(' ✓\n');
+    await wPage.close();
+    await ctx.close();
+  }
+}
+
 await browser.close();
 
 // ── Build report ──────────────────────────────────────────────────────────────
@@ -379,7 +524,7 @@ const lines = [
 if (findings.length === 0) {
   lines.push('All checks passed. ✓');
 } else {
-  const ORDER = ['OVERFLOW', 'TAP_TARGET', 'TAB_OVERLAP', 'PILL_MISSING', 'PILL_MISPOSITIONED', 'CHILD_OVERFLOW', 'SHEET_BTN_BEHIND_TAB', 'STOP_OW_GAP', 'CLIPPED_TEXT', 'IMG_NO_ALT', 'CONSOLE_ERROR'];
+  const ORDER = ['OVERFLOW', 'TAP_TARGET', 'TAB_OVERLAP', 'QUOTE_MISSING', 'QUOTE_BEHIND_TAB', 'PILL_MISSING', 'PILL_MISPOSITIONED', 'CHILD_OVERFLOW', 'SHEET_BTN_BEHIND_TAB', 'STOP_OW_GAP', 'WELCOME_TOP_CLIPPED', 'WELCOME_UNREACHABLE_END', 'WELCOME_START_MISSING', 'WELCOME_START_UNREACHABLE', 'WELCOME_SUB_MISSING', 'WELCOME_SUB_PANEL', 'WELCOME_SUB_FIELD_MISSING', 'WELCOME_SUB_FIELD_INVISIBLE', 'WELCOME_NO_CHILD', 'WELCOME_NO_INNER', 'WELCOME_NO_LAST', 'CLIPPED_TEXT', 'IMG_NO_ALT', 'CONSOLE_ERROR'];
   const byType = {};
   for (const f of findings) (byType[f.type] = byType[f.type] ?? []).push(f);
 

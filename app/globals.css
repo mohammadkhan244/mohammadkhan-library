@@ -1147,13 +1147,29 @@ body:has([data-nook]){background:#0d1829}
 .fd-not-found-h1{font:700 clamp(28px,5vw,48px)/1.1 'Libre Franklin',system-ui,sans-serif;margin:0;text-wrap:balance}
 
 /* ── Welcome overlay ── */
-.welcome-overlay{position:fixed;inset:0;z-index:100;background:var(--bg);color:var(--text);overflow-y:auto;display:none}
-[data-welcome='1'] .welcome-overlay{display:flex;flex-direction:column;align-items:center;justify-content:center}
+.welcome-overlay{position:fixed;inset:0;z-index:100;background:var(--bg);color:var(--text);display:none;flex-direction:column}
+[data-welcome='1'] .welcome-overlay{display:flex}
 [data-welcome='1'] body{overflow:hidden}
-.welcome-label{position:absolute;top:24px;left:24px;margin:0;font:500 13px 'Libre Franklin',system-ui,sans-serif;color:var(--muted);letter-spacing:.03em}
-.welcome-text{display:flex;flex-direction:column;align-items:flex-start;max-width:560px;width:100%;padding:0 max(5vw,20px);box-sizing:border-box}
+/* Top bar: label left, subscribe pill right */
+.welcome-bar{display:flex;align-items:center;gap:16px;padding:0 32px;min-height:52px;flex-shrink:0;background:var(--bg);border-bottom:1px solid var(--border);position:relative}
+.welcome-label{margin:0;font:500 13px 'Libre Franklin',system-ui,sans-serif;color:var(--muted);letter-spacing:.03em;flex-shrink:0}
+.welcome-bar-right{display:flex;align-items:center;gap:12px;margin-left:auto}
+/* Subscribe trigger: accent outline, never signal colour */
+.welcome-sub-trigger{display:inline-flex;align-items:center;min-height:44px;padding:0 16px;border-radius:999px;border:1.5px solid var(--accent);background:transparent;color:var(--accent);font:600 13px 'Libre Franklin',system-ui,sans-serif;cursor:pointer;white-space:nowrap}
+.welcome-sub-trigger:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+/* Subscribe panel: inline in bar on desktop */
+.welcome-sub-panel{display:flex;align-items:center;gap:12px;flex-wrap:nowrap}
+.welcome-sub-count{font:13px/1.5 'Libre Franklin',system-ui,sans-serif;color:var(--muted);margin:0;white-space:nowrap;flex-shrink:0}
+.welcome-sub-panel .subscribe-pill{margin:0;width:auto;min-width:240px}
+.welcome-sub-close{display:inline-flex;align-items:center;justify-content:center;min-width:44px;min-height:44px;border-radius:50%;border:1px solid var(--border);background:transparent;color:var(--muted);font:400 15px 'Libre Franklin',system-ui,sans-serif;cursor:pointer;flex-shrink:0;padding:0}
+.welcome-sub-close:hover{color:var(--text);border-color:var(--accent)}
+.welcome-sub-close:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+/* Body: fills remaining height, scrollable, centres content when it fits */
+.welcome-inner{flex:1;min-height:0;overflow-y:auto;display:flex;flex-direction:column;align-items:center;padding:32px max(5vw,24px)}
+.welcome-text{max-width:560px;width:100%;display:flex;flex-direction:column;align-items:flex-start;margin-top:auto;margin-bottom:auto}
 .welcome-eyebrow{font:700 13px/1 'Libre Franklin',system-ui,sans-serif;letter-spacing:.14em;text-transform:uppercase;color:var(--muted);margin:0 0 20px}
-.welcome-h1{font:800 52px/1.08 'Libre Franklin',system-ui,sans-serif;margin:0 0 24px;text-wrap:balance;color:var(--text)}
+/* Headline: vh term prevents cropping on short viewports */
+.welcome-h1{font:800 clamp(28px,min(4.5vw,6vh),52px)/1.08 'Libre Franklin',system-ui,sans-serif;margin:0 0 24px;text-wrap:balance;color:var(--text)}
 .welcome-body{font:400 19px/1.5 'Libre Franklin',system-ui,sans-serif;color:var(--muted);margin:0 0 20px}
 .welcome-signoff{font:400 19px/1.5 'Libre Franklin',system-ui,sans-serif;color:var(--text);margin:0 0 24px}
 .welcome-cta-row{display:flex;flex-wrap:wrap;align-items:center;gap:16px;margin-bottom:20px}
@@ -1161,10 +1177,18 @@ body:has([data-nook]){background:#0d1829}
 [data-theme=dark] .welcome-btn-cta{background:#f48067;color:#111314}
 @media(prefers-color-scheme:dark){:not([data-theme]) .welcome-btn-cta{background:#f48067;color:#111314}}
 .welcome-btn-cta:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
-.welcome-skip{display:inline-flex;align-items:center;min-height:44px;font:16px 'Libre Franklin',system-ui,sans-serif;color:var(--muted);text-decoration:underline;background:none;border:0;cursor:pointer;padding:0}
-.welcome-skip:focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 [data-welcome='1'] .welcome-overlay.welcome-closing{opacity:0;transition:opacity 150ms}
 @media(prefers-reduced-motion:reduce){[data-welcome='1'] .welcome-overlay.welcome-closing{transition:none}}
+/* ── Site Quote ── */
+.sq-hero{margin:0;padding:0;display:flex;flex-direction:column;align-items:center;justify-content:center;text-align:center;gap:16px;width:100%}
+.sq-hero blockquote{margin:0;padding:0}
+.sq-hero-text{font:400 clamp(24px,3vw,36px)/1.4 'Gilda Display',Georgia,serif;color:var(--text);margin:0}
+.sq-hero-attr{font:400 11px/1 'Josefin Sans',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0}
+.sq-footer-wrap{padding-top:48px;padding-bottom:24px;text-align:center}
+.sq-footer{margin:0 auto;padding:0;display:inline-flex;flex-direction:column;align-items:center;gap:10px;max-width:560px}
+.sq-footer blockquote{margin:0;padding:0}
+.sq-footer-text{font:400 16px/1.5 'Gilda Display',Georgia,serif;color:var(--text);margin:0}
+.sq-footer-attr{font:400 11px/1 'Josefin Sans',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0}
 /* ── subscribe pill ── */
 .subscribe-pill-wrap{width:100%;max-width:420px;margin-top:0}
 .fd-hero-left .subscribe-pill-wrap{margin-top:20px}
@@ -1179,15 +1203,19 @@ body:has([data-nook]){background:#0d1829}
 .sub-count{font:13px/1.5 'Libre Franklin',system-ui,sans-serif;color:var(--muted);margin:8px 0 0;padding:0 4px}
 
 @media(max-width:600px){
-  .welcome-label{top:16px;left:20px}
-  /* Shift content down to clear the absolute label */
-  [data-welcome='1'] .welcome-overlay{padding-top:52px;box-sizing:border-box}
+  .welcome-bar{padding:0 20px}
+  /* On mobile: subscribe panel drops below the bar as a full-width overlay */
+  .welcome-sub-panel{position:absolute;top:100%;left:0;right:0;flex-direction:column;align-items:stretch;background:var(--bg);border-top:1px solid var(--border);padding:16px 20px;gap:12px;box-shadow:0 4px 12px rgba(0,0,0,.08);z-index:2}
+  .welcome-sub-count{white-space:normal}
+  .welcome-sub-panel .subscribe-pill{width:100%;box-sizing:border-box;min-width:0}
+  .welcome-inner{padding:20px}
   .welcome-h1{font-size:32px}
   .welcome-body{font-size:16px}
   .welcome-signoff{font-size:16px;margin-bottom:20px}
   .welcome-cta-row{flex-direction:column;align-items:stretch}
   .welcome-btn-cta{width:100%}
   .subscribe-pill-wrap{max-width:100%}
+  .sq-footer-wrap{padding-bottom:calc(80px + env(safe-area-inset-bottom,0px))}
 }
 
 /* ── Nook intro overlay ─────────────────────────────────────────────────────

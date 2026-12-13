@@ -3,7 +3,6 @@
   if (document.documentElement.dataset.welcome !== '1') return;
   var overlay  = document.getElementById('welcome-overlay');
   var startBtn = document.getElementById('welcome-start');
-  var skipLink = document.getElementById('welcome-skip');
   if (!overlay || !startBtn) return;
 
   startBtn.focus();
@@ -36,30 +35,51 @@
 
   startBtn.addEventListener('click', function () { closeOverlay(true); });
 
-  if (skipLink) {
-    skipLink.addEventListener('click', function () {
-      try { localStorage.setItem('welcomed', '1'); } catch (_) {}
-      /* natural navigation to /library proceeds via href */
-    });
-  }
-
   document.addEventListener('keydown', function (e) {
     if (document.documentElement.dataset.welcome !== '1') return;
     if (e.key === 'Escape') { e.preventDefault(); closeOverlay(true); }
   });
 
-  /* Tab trap: cycle between the two controls only */
+  /* Tab trap: cycle within all visible focusable elements in the overlay */
   overlay.addEventListener('keydown', function (e) {
     if (e.key !== 'Tab') return;
-    var focusable = [startBtn, skipLink].filter(Boolean);
-    if (focusable.length < 2) return;
-    var first = focusable[0], last = focusable[focusable.length - 1];
+    var sel = 'button:not([disabled]),input:not([disabled]):not([type=hidden]),a[href],[tabindex]:not([tabindex="-1"])';
+    var els = Array.from(overlay.querySelectorAll(sel)).filter(function (el) {
+      return !el.closest('[hidden]') && getComputedStyle(el).display !== 'none' && getComputedStyle(el).visibility !== 'hidden';
+    });
+    if (els.length < 2) return;
+    var first = els[0], last = els[els.length - 1];
     if (e.shiftKey && document.activeElement === first) {
       e.preventDefault(); last.focus();
     } else if (!e.shiftKey && document.activeElement === last) {
       e.preventDefault(); first.focus();
     }
   });
+
+  /* Subscribe pill in top bar */
+  var subTrigger = document.querySelector('.welcome-sub-trigger');
+  var subPanel   = document.getElementById('welcome-sub-panel');
+  var subClose   = document.querySelector('.welcome-sub-close');
+  var subField   = document.getElementById('sub-email-overlay');
+
+  if (subTrigger && subPanel) {
+    function openSub() {
+      subPanel.hidden = false;
+      subTrigger.hidden = true;
+      if (subField) subField.focus();
+    }
+    function closeSub() {
+      subPanel.hidden = true;
+      subTrigger.hidden = false;
+      subTrigger.focus();
+    }
+    subTrigger.addEventListener('click', openSub);
+    if (subClose) subClose.addEventListener('click', closeSub);
+    /* Esc inside the panel closes only the panel, not the whole overlay */
+    subPanel.addEventListener('keydown', function (e) {
+      if (e.key === 'Escape') { e.stopPropagation(); closeSub(); }
+    });
+  }
 })();
 
 /* home.js — front door interactivity */
