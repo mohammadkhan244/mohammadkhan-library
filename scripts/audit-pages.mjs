@@ -383,6 +383,200 @@ for (const vp of VIEWPORTS) {
       await wPage.close();
     }
 
+    // ── Reader panel button/overflow checks ──────────────────────────────────
+    {
+      // Extract all item IDs from the lab page (mirror lab.js uid/slugify logic)
+      const labPage = await ctx.newPage();
+      await labPage.addInitScript(({ t }) => {
+        try {
+          localStorage.setItem('theme', t);
+          document.documentElement.setAttribute('data-theme', t);
+          localStorage.setItem('welcomed', '1');
+        } catch (_) {}
+      }, { t: theme });
+      try {
+        await labPage.goto(BASE_URL + '/lab', { waitUntil: 'networkidle', timeout: 30_000 });
+      } catch {
+        await labPage.goto(BASE_URL + '/lab', { waitUntil: 'domcontentloaded', timeout: 30_000 });
+      }
+      await labPage.waitForTimeout(600);
+
+      // Extract full item data (id + link labels) mirroring lab.js uid/slugify
+      const allReaderItems = await labPage.evaluate(() => {
+        const el = document.getElementById('lab-data');
+        if (!el) return [];
+        try {
+          const d = JSON.parse(el.textContent);
+          const slugify = s => s.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '').slice(0, 48);
+          const seen = {};
+          const uid = base => { let id = base, n = 2; while (seen[id]) id = base + '-' + n++; seen[id] = 1; return id; };
+          const mapItem = x => ({
+            id:         x.id || uid((x.type === 'Tool' ? 't-' : 'x-') + slugify(x.t)),
+            t:          x.t || '',
+            cat:        x.cat || '',
+            d:          x.d || '',
+            end:        x.end || '',
+            ongoing:    !!x.ongoing,
+            st:         x.st || '',
+            type:       x.type || '',
+            img:        x.img || '',
+            one:        x.one || '',
+            link1Label: x.link1Label || '',
+            link1:      x.link1 || '',
+            link2Label: x.link2Label || '',
+            link2:      x.link2 || '',
+            body:       x.body || [],
+          });
+          return [...(d.tools||[]).map(mapItem), ...(d.projects||[]).map(mapItem)];
+        } catch { return []; }
+      });
+
+      const SNAP_READER_IDS = new Set([
+        'the-reasoning-machine',
+        'test-your-2027-goal-in-one-hour',
+      ]);
+
+      for (const item of allReaderItems) {
+        // Replicate openReader() DOM mutations directly — lab.js afterInteractive
+        // scripts are preloaded but not injected in headless Playwright (no client
+        // component triggers React effects), so we drive the reader DOM ourselves.
+        const opened = await labPage.evaluate((it) => {
+          const panel = document.getElementById('reader-panel');
+          if (!panel) return false;
+
+          const imgWrap = document.getElementById('reader-img-wrap');
+          if (imgWrap) {
+            imgWrap.innerHTML = '';
+            if (it.img) {
+              const img = document.createElement('img');
+              img.src = it.img; img.alt = ''; img.className = 'reader-img';
+              imgWrap.hidden = false; imgWrap.appendChild(img);
+            } else { imgWrap.hidden = true; }
+          }
+
+          const titleEl = document.getElementById('reader-title');
+          if (titleEl) titleEl.textContent = it.t;
+
+          const metaEl = document.getElementById('reader-meta');
+          if (metaEl) {
+            const parts = [];
+            if (it.cat) parts.push(it.cat);
+            if (it.d) {
+              const fmt = dateStr => new Date((dateStr.length > 7 ? dateStr : dateStr + '-01') + 'T12:00')
+                .toLocaleDateString(undefined, { month: 'short', year: 'numeric' });
+              const start = fmt(it.d);
+              if (it.ongoing)    parts.push(start + ' – Ongoing');
+              else if (it.end)   parts.push(start + ' – ' + fmt(it.end));
+              else               parts.push(start);
+            }
+            if (it.st && it.type === 'Tool') parts.push(it.st);
+            metaEl.textContent = parts.join(' · ');
+          }
+
+          const bodyEl = document.getElementById('reader-body');
+          if (bodyEl) {
+            bodyEl.innerHTML = '';
+            if (it.body && it.body.length) {
+              for (const node of it.body) {
+                let el;
+                if      (node.t === 'h1') el = document.createElement('h2');
+                else if (node.t === 'h2') el = document.createElement('h3');
+                else if (node.t === 'h3') el = document.createElement('h4');
+                else if (node.t === 'li' || node.t === 'oli') el = document.createElement('li');
+                else if (node.t === 'q')  el = document.createElement('blockquote');
+                else                      el = document.createElement('p');
+                for (const run of (node.runs || [])) {
+                  if (run.href) {
+                    const a = document.createElement('a');
+                    a.href = run.href; a.target = '_blank'; a.rel = 'noopener noreferrer';
+                    a.textContent = run.text; el.appendChild(a);
+                  } else { el.appendChild(document.createTextNode(run.text)); }
+                }
+                bodyEl.appendChild(el);
+              }
+            } else if (it.one) {
+              const p = document.createElement('p');
+              p.className = 'reader-oneliner'; p.textContent = it.one;
+              bodyEl.appendChild(p);
+            }
+          }
+
+          const actionsEl = document.getElementById('reader-actions');
+          if (actionsEl) {
+            actionsEl.innerHTML = '';
+            if (it.link1 && it.link1Label) {
+              const a = document.createElement('a');
+              a.href = it.link1; a.target = '_blank'; a.rel = 'noopener noreferrer';
+              a.className = 'reader-btn reader-btn--primary'; a.textContent = it.link1Label;
+              actionsEl.appendChild(a);
+            }
+            if (it.link2 && it.link2Label) {
+              const a = document.createElement('a');
+              a.href = it.link2; a.target = '_blank'; a.rel = 'noopener noreferrer';
+              a.className = 'reader-btn reader-btn--secondary'; a.textContent = it.link2Label;
+              actionsEl.appendChild(a);
+            }
+          }
+
+          panel.hidden = false;
+          panel.classList.add('reader-panel--open');
+          document.body.style.overflow = 'hidden';
+          return true;
+        }, item);
+
+        if (!opened) {
+          flag('/lab', vp.name, theme, 'READER_NOT_OPENED', `id="${item.id}"`);
+          continue;
+        }
+
+        // Let CSS transition complete (0.22s) so elements have real dimensions
+        await labPage.waitForTimeout(300);
+
+        // Check each link button for text overflow (scrollWidth > clientWidth)
+        const btnOverflows = await labPage.evaluate(() =>
+          Array.from(document.querySelectorAll('.reader-btn'))
+            .filter(b => b.scrollWidth > b.clientWidth + 1)
+            .map(b => ({ text: b.textContent.trim().slice(0, 80), sw: b.scrollWidth, cw: b.clientWidth }))
+        );
+        for (const b of btnOverflows) {
+          flag('/lab', vp.name, theme, 'READER_BTN_OVERFLOW',
+            `id="${item.id}" btn "${b.text}" scrollWidth=${b.sw} > clientWidth=${b.cw}`);
+        }
+
+        // Check reader sheet for horizontal scrollbar
+        const sheetOverflow = await labPage.evaluate(() => {
+          const sheet = document.querySelector('.reader-sheet');
+          if (!sheet) return null;
+          return sheet.scrollWidth > sheet.clientWidth + 1
+            ? { sw: sheet.scrollWidth, cw: sheet.clientWidth }
+            : null;
+        });
+        if (sheetOverflow) {
+          flag('/lab', vp.name, theme, 'READER_SHEET_OVERFLOW',
+            `id="${item.id}" .reader-sheet scrollWidth=${sheetOverflow.sw} > clientWidth=${sheetOverflow.cw}`);
+        }
+
+        // Named reader screenshots
+        if (SNAP_READER_IDS.has(item.id)) {
+          const snapName = `_reader_${item.id}_${vp.name}_${theme}.png`;
+          process.stdout.write(`  [reader] ${vp.name}px ${theme} id=${item.id} …`);
+          await labPage.screenshot({ path: join(AUDIT_DIR, snapName), fullPage: false });
+          process.stdout.write(' ✓\n');
+        }
+
+        // Reset for next item
+        await labPage.evaluate(() => {
+          const panel = document.getElementById('reader-panel');
+          if (panel) { panel.hidden = true; panel.classList.remove('reader-panel--open'); }
+          document.body.style.overflow = '';
+          const actions = document.getElementById('reader-actions');
+          if (actions) actions.innerHTML = '';
+        });
+      }
+
+      await labPage.close();
+    }
+
     await ctx.close();
   }
 }
@@ -524,7 +718,7 @@ const lines = [
 if (findings.length === 0) {
   lines.push('All checks passed. ✓');
 } else {
-  const ORDER = ['OVERFLOW', 'TAP_TARGET', 'TAB_OVERLAP', 'QUOTE_MISSING', 'QUOTE_BEHIND_TAB', 'PILL_MISSING', 'PILL_MISPOSITIONED', 'CHILD_OVERFLOW', 'SHEET_BTN_BEHIND_TAB', 'STOP_OW_GAP', 'WELCOME_TOP_CLIPPED', 'WELCOME_UNREACHABLE_END', 'WELCOME_START_MISSING', 'WELCOME_START_UNREACHABLE', 'WELCOME_SUB_MISSING', 'WELCOME_SUB_PANEL', 'WELCOME_SUB_FIELD_MISSING', 'WELCOME_SUB_FIELD_INVISIBLE', 'WELCOME_NO_CHILD', 'WELCOME_NO_INNER', 'WELCOME_NO_LAST', 'CLIPPED_TEXT', 'IMG_NO_ALT', 'CONSOLE_ERROR'];
+  const ORDER = ['OVERFLOW', 'TAP_TARGET', 'TAB_OVERLAP', 'QUOTE_MISSING', 'QUOTE_BEHIND_TAB', 'PILL_MISSING', 'PILL_MISPOSITIONED', 'CHILD_OVERFLOW', 'SHEET_BTN_BEHIND_TAB', 'READER_BTN_OVERFLOW', 'READER_SHEET_OVERFLOW', 'READER_NOT_OPENED', 'STOP_OW_GAP', 'WELCOME_TOP_CLIPPED', 'WELCOME_UNREACHABLE_END', 'WELCOME_START_MISSING', 'WELCOME_START_UNREACHABLE', 'WELCOME_SUB_MISSING', 'WELCOME_SUB_PANEL', 'WELCOME_SUB_FIELD_MISSING', 'WELCOME_SUB_FIELD_INVISIBLE', 'WELCOME_NO_CHILD', 'WELCOME_NO_INNER', 'WELCOME_NO_LAST', 'CLIPPED_TEXT', 'IMG_NO_ALT', 'CONSOLE_ERROR'];
   const byType = {};
   for (const f of findings) (byType[f.type] = byType[f.type] ?? []).push(f);
 
