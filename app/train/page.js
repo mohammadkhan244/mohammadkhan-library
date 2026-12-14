@@ -177,6 +177,29 @@ export default async function TrainPage() {
 
         {/* ── Lobby ── */}
         <div className="train-lobby" id="train-lobby">
+
+          {/* ── Train landing block ── */}
+          <div id="train-landing" className="train-landing">
+            <h1 className="train-landing-hd">Hop on a thought.</h1>
+            <p className="train-landing-sub">Every stop is something I wrote. Ride a question, change trains when something catches you, and take a ticket home to share.</p>
+            <div className="train-entry-cards">
+              <button className="train-entry-card" id="entry-random">
+                <span className="train-entry-card-title">Hop on a random thought</span>
+                <span className="train-entry-card-desc">Let the timetable pick for you.</span>
+              </button>
+              <button className="train-entry-card" id="entry-pick">
+                <span className="train-entry-card-title">Pick a question</span>
+                <span className="train-entry-card-desc">Browse the departures board and choose your destination.</span>
+              </button>
+              {/* [DRAFT] Phase 2 card — hidden until match index ships */}
+              <button className="train-entry-card" id="entry-custom" hidden>
+                <span className="train-entry-card-title">Bring your own thought</span>
+                <span className="train-entry-card-desc">Type what&apos;s on your mind and we&apos;ll find the closest ride.</span>
+              </button>
+            </div>
+            <button className="train-landing-toggle" id="train-landing-toggle">How the train works ▾</button>
+          </div>
+
           <p className="lobby-intro">Pick a train. Each one takes you through my writing, stop by stop.</p>
           <div className="depart-board" id="depart-board" aria-live="polite">
             <div className="depart-hd">

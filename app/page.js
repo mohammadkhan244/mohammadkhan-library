@@ -398,6 +398,16 @@ export default async function FrontDoor() {
               <div className="welcome-cta-row">
                 <button id="welcome-start" type="button" className="welcome-btn-cta">{copy.startWandering}</button>
               </div>
+              <nav className="welcome-nav-row" aria-label="Or go straight to">
+                <span className="welcome-nav-label">Or go straight to:</span>
+                <a href="/library" className="welcome-nav-link">Library</a>
+                <span className="welcome-nav-dot" aria-hidden="true">·</span>
+                <a href="/lab" className="welcome-nav-link">Lab</a>
+                <span className="welcome-nav-dot" aria-hidden="true">·</span>
+                <a href="/nook" className="welcome-nav-link">Nook</a>
+                <span className="welcome-nav-dot" aria-hidden="true">·</span>
+                <a href="/work" className="welcome-nav-link">Work with me</a>
+              </nav>
               <SiteQuote variant="hero" />
             </div>
           </div>
