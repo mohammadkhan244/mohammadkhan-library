@@ -5,6 +5,41 @@ const journeys         = D.journeys         || [];
 const journeyQuestions = D.journeyQuestions || [];
 const threadQuestions  = D.threadQuestions  || {};
 const trainCopy        = D.trainCopy        || {};
+
+// ── Connections / Off-the-line ────────────────────────────────────────────────
+const _trainConns     = D.connections    || [];
+const _offLinePosts   = D.offLinePosts   || [];
+const _offLineBooks   = D.offLineBooks   || [];
+const _offLineTools   = D.offLineTools   || [];
+const _offLineProjects = D.offLineProjects || [];
+
+const _connsByNid = {};
+for (const c of _trainConns) {
+  for (const ep of c.ends) {
+    (_connsByNid[ep.nid] ??= []).push(c);
+  }
+}
+
+function _resolveOffLine(ep) {
+  if (ep.type === 'post')  return _offLinePosts.find(p => p.nid === ep.nid)   || null;
+  if (ep.type === 'book')  return _offLineBooks.find(b => b.nid === ep.nid)   || null;
+  if (ep.type === 'site')  return _offLineTools.find(t => t.nid === ep.nid)   || _offLineProjects.find(p => p.nid === ep.nid) || null;
+  return null;
+}
+
+function _pickOffLine() {
+  for (const piece of carriage) {
+    if (!piece.nid) continue;
+    for (const c of (_connsByNid[piece.nid] || [])) {
+      const otherEp = c.ends.find(ep => ep.nid !== piece.nid);
+      if (!otherEp || otherEp.type === 'story') continue;
+      const item = _resolveOffLine(otherEp);
+      if (!item || shownOffLine.has(item.nid)) continue;
+      return { item, why: c.why, type: otherEp.type };
+    }
+  }
+  return null;
+}
 const $ = id => document.getElementById(id);
 const esc = s => String(s).replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
 const fmtWc = wc => wc ? wc.toLocaleString() + ' words' + (wc >= 100 ? ' · ~' + Math.round(wc/238) + ' min' : '') : '';
@@ -30,6 +65,7 @@ let route = [];       // town IDs visited in order
 let curTown = '';     // current town ID
 let curStory = null;  // current story object
 let carriage = [];    // picked-up stories (max 3)
+let shownOffLine = new Set(); // off-line card nids shown this ride
 let mode       = 'story';  // 'story' | 'journey'
 let curJourney = null;
 let jStep      = 0;        // 0=spark 1=trap 2=key 3=closing
@@ -464,6 +500,7 @@ function board_(story) {
   curTown = story.towns[0];
   route = [curTown];
   carriage = [];
+  shownOffLine = new Set();
   const rideEl = $('train-ride');
   if (rideEl) rideEl.classList.remove('journey-mode');
   showRide();
@@ -620,6 +657,17 @@ function renderOutWindow() {
   }
   if (!cards.length) { el.innerHTML = ''; return; }
 
+  // OFF THE LINE: curated connection from a carriage piece to a non-story item
+  const offLine = carriage.length ? _pickOffLine() : null;
+  if (offLine) shownOffLine.add(offLine.item.nid);
+  const offLineHtml = offLine ? (() => {
+    const { item, why } = offLine;
+    const inner = `<span class="otl-label">OFF THE LINE</span><span class="otl-title">${esc(item.t)}</span><span class="otl-why">${esc(why)}</span>`;
+    return item.url
+      ? `<div class="otl-wrap"><a class="otl-card" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">${inner}<span class="sr-only"> (opens in a new tab)</span></a></div>`
+      : `<div class="otl-wrap"><div class="otl-card">${inner}</div></div>`;
+  })() : '';
+
   el.innerHTML = `
     <p class="ow-label">Out the window · between ${curTownName} and ${esc(nextTown?.name || autoNext)}</p>
     <div class="ow-cards">
@@ -633,7 +681,8 @@ function renderOutWindow() {
           <span class="ow-hop">Hop off here →</span>
         </button>`;
       }).join('')}
-    </div>`;
+    </div>
+    ${offLineHtml}`;
 
   el.querySelectorAll('.ow-card').forEach(card => {
     card.onclick = () => {
@@ -805,7 +854,13 @@ function renderCombineSheet(pairIdx) {
   if (!a || !b) return;
   const ta = a.towns[0], tb = b.towns[0];
   const qs = questions[questionKey(ta, tb)] || [];
-  const q = qs.length ? pickRandom(qs) : 'What connects these two pieces?';
+  const lastPiece = carriage[carriage.length - 1];
+  let q = (lastPiece && lastPiece.nextQuestion) || '';
+  if (!q) {
+    const thread = lastPiece?.thread || [];
+    for (const t of thread) { if (threadQuestions[t]) { q = threadQuestions[t]; break; } }
+  }
+  if (!q) q = qs.length ? pickRandom(qs) : 'What connects these two pieces?';
   const bridges = storiesInBothTowns(ta, tb).filter(s => s.id !== a.id && s.id !== b.id).slice(0, 3);
   const qHtml = q.replace(/\?$/, '<span class="q-signal">?</span>');
 
@@ -1073,18 +1128,21 @@ function renderJourneyQuestionCard() {
 function renderQuestionCard() {
   const el = $('journey-q-card'); if (!el) return;
   let q = '';
-  if (curStory) {
-    if (curStory.thread && curStory.thread.length) {
-      for (const t of curStory.thread) {
-        if (threadQuestions[t]) { q = threadQuestions[t]; break; }
-      }
+  // Priority 1: last carriage piece's nextQuestion
+  const lastPiece = carriage[carriage.length - 1];
+  if (lastPiece && lastPiece.nextQuestion) q = lastPiece.nextQuestion;
+  // Priority 2: Thread question from curStory
+  if (!q && curStory && curStory.thread && curStory.thread.length) {
+    for (const t of curStory.thread) {
+      if (threadQuestions[t]) { q = threadQuestions[t]; break; }
     }
-    if (!q && curStory.towns && curStory.towns.length >= 2) {
-      const qs = questions[questionKey(curStory.towns[0], curStory.towns[1])]
-              || questions[questionKey(curStory.towns[1], curStory.towns[0])]
-              || [];
-      if (qs.length) q = pickRandom(qs);
-    }
+  }
+  // Priority 3: Town-pair question
+  if (!q && curStory && curStory.towns && curStory.towns.length >= 2) {
+    const qs = questions[questionKey(curStory.towns[0], curStory.towns[1])]
+            || questions[questionKey(curStory.towns[1], curStory.towns[0])]
+            || [];
+    if (qs.length) q = pickRandom(qs);
   }
   if (!q) { el.innerHTML = ''; return; }
   el.innerHTML = '<div class="jq-card">'

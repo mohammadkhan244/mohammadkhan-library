@@ -99,11 +99,20 @@ function crossSuggest(themes, threads, excludeIds, max) {
 
 function buildKgStrip(label, suggestions) {
   if (!suggestions.length) return '';
-  const cards = suggestions.map(({ item, kind, mainIdea }) => {
-    const typeLabel = kind === 'story' ? 'Story' : kind === 'post' ? 'Newsletter' : 'Book';
+  const cards = suggestions.map(({ item, kind, mainIdea, curated, kgLabel, why }) => {
+    const typeLabelMap = { story: 'Story', post: 'Newsletter', book: 'Book', site: 'Project' };
+    const typeLabel = typeLabelMap[kind] || 'Story';
     const title = item.t || item.title || '';
     const url = item.url || '';
-    const inner = `<span class="xp-type">${esc(typeLabel)}</span><span class="xp-title">${esc(title)}</span>${mainIdea ? `<span class="xp-idea">${esc(mainIdea)}</span>` : ''}`;
+    const topLine = curated && kgLabel ? `<span class="xp-kind">${esc(kgLabel)}</span>` : '';
+    const bottomLine = curated && why
+      ? `<span class="xp-why">${esc(why)}</span>`
+      : (mainIdea ? `<span class="xp-idea">${esc(mainIdea)}</span>` : '');
+    const inner = `${topLine}<span class="xp-type">${esc(typeLabel)}</span><span class="xp-title">${esc(title)}</span>${bottomLine}`;
+    if (kind === 'story' && item.readOnSite && item.nid) {
+      const meta = [item.f, item.wc ? item.wc.toLocaleString() + ' words' : ''].filter(Boolean).join(' · ');
+      return `<button class="xp-card read-inline" data-nid="${esc(item.nid)}" data-type="story" data-t="${esc(title)}" data-meta="${esc(meta)}" data-url="${esc(url)}">${inner}</button>`;
+    }
     if (url) {
       const ext = url.startsWith('http');
       return `<a class="xp-card" href="${esc(url)}"${ext ? ' target="_blank" rel="noopener noreferrer"' : ''}>${inner}</a>`;
@@ -135,6 +144,52 @@ function resolveRelated(nb) {
     if (bRel) items.push({ item: bRel, kind: 'book', mainIdea: nbRel.mainIdea || '' });
   }
   return items;
+}
+
+// ── Curated connections ───────────────────────────────────────────────────────
+
+const _conns = (D.connections || []);
+const _connsByNid = {};
+for (const c of _conns) {
+  for (const ep of c.ends) {
+    (_connsByNid[ep.nid] ??= []).push(c);
+  }
+}
+
+function _resolveEndpoint(ep) {
+  if (ep.type === 'story') return stories.find(s => s.nid === ep.nid) || null;
+  if (ep.type === 'post')  return posts.find(p => p.nid === ep.nid)   || null;
+  if (ep.type === 'site')  return tools.find(t => t.nid === ep.nid) || projects.find(p => p.nid === ep.nid) || null;
+  if (ep.type === 'book') {
+    const nb = notionBooksByNid[ep.nid];
+    if (!nb) return null;
+    const key = (nb.t || '').toLowerCase().replace(/[^a-z0-9]/g, '');
+    return books.find(b => (b.title || '').toLowerCase().replace(/[^a-z0-9]/g, '') === key) || null;
+  }
+  return null;
+}
+
+function _connKindLabel(c, viewNid) {
+  if (c.kind === 'Same idea from another angle') return 'SAME IDEA, ANOTHER ANGLE';
+  if (c.kind === 'Contradicts') return 'THE OTHER SIDE';
+  if (c.fromHint && c.toHint) {
+    const fromEp = c.ends.find(ep => {
+      const item = _resolveEndpoint(ep);
+      return item && (item.t || item.title || '').toLowerCase().startsWith(c.fromHint);
+    });
+    if (fromEp) return fromEp.nid === viewNid ? 'WHERE THIS LED' : 'WHERE THIS CAME FROM';
+  }
+  return 'BUILDS ON THIS';
+}
+
+function curatedForItem(nid) {
+  return (_connsByNid[nid] || []).map(c => {
+    const otherEp = c.ends.find(ep => ep.nid !== nid);
+    if (!otherEp) return null;
+    const item = _resolveEndpoint(otherEp);
+    if (!item) return null;
+    return { item, kind: otherEp.type, kgLabel: _connKindLabel(c, nid), why: c.why, curated: true, mainIdea: '' };
+  }).filter(Boolean);
 }
 
 /* ── theme toggle ── */
@@ -523,10 +578,14 @@ function openBookPanel(b) {
     ? `<p class="book-field"><span class="book-field-lbl">Main idea</span>${esc(nb.mainIdea)}</p>` : '';
   const whyReadHtml = nb?.whyIReadIt
     ? `<p class="book-field"><span class="book-field-lbl">Why I read it</span>${esc(nb.whyIReadIt)}</p>` : '';
-  const explicit = resolveRelated(nb);
-  const excludeIds = new Set([b.id, ...explicit.map(e => e.item.id)]);
-  const autoItems = crossSuggest(themes, thread, excludeIds, Math.max(0, 3 - explicit.length));
-  const kgItems = [...explicit, ...autoItems].slice(0, 3);
+  // Order: curated connections → explicit relations → crossSuggest (total 3, deduped)
+  const curated = nb?.nid ? curatedForItem(nb.nid) : [];
+  const curatedIds = new Set(curated.map(e => e.item.id));
+  const explicit = resolveRelated(nb).filter(e => !curatedIds.has(e.item.id));
+  const allSoFar = [...curated, ...explicit];
+  const excludeIds = new Set([b.id, ...allSoFar.map(e => e.item.id)]);
+  const autoItems = crossSuggest(themes, thread, excludeIds, Math.max(0, 3 - allSoFar.length));
+  const kgItems = [...allSoFar, ...autoItems].slice(0, 3);
   const kgHtml = buildKgStrip('Keep going', kgItems);
 
   const panel = ensurePanel();
@@ -772,29 +831,52 @@ const _fc = $('filter-clear'); if (_fc) _fc.onclick = () => { f1Val = ''; f2Val 
 window.addEventListener('hashchange', go);
 setView(view); go();
 
-// ── Keep Going strip in reader panel ─────────────────────────────────────────
+// ── Keep Going strip + Next Question in reader panel ─────────────────────────
 // Extends window.Reader.open (set by reader.js which loads before app.js).
 (function () {
   if (!window.Reader) return;
   const _origOpen = window.Reader.open;
   window.Reader.open = function (item) {
     _origOpen(item);
+
+    // Keep Going strip
     const kgEl = $('reader-kg');
-    if (!kgEl) return;
-    kgEl.innerHTML = '';
-    kgEl.hidden = true;
+    if (kgEl) {
+      kgEl.innerHTML = '';
+      kgEl.hidden = true;
+    }
+
+    // Next Question block
+    const nqEl = $('reader-nq');
+    if (nqEl) { nqEl.innerHTML = ''; nqEl.hidden = true; }
+
     if (!item.nid) return;
     const matchStory = stories.find(s => s.nid === item.nid);
     const matchPost  = posts.find(p => p.nid === item.nid);
     const src = matchStory || matchPost;
     if (!src) return;
+
+    // Order: curated connections → crossSuggest (total 3)
+    const curated = curatedForItem(item.nid);
+    const curatedIds = new Set(curated.map(e => e.item.id));
     const themes  = src.themes || [];
     const threads = src.thread || [];
-    if (!themes.length && !threads.length) return;
-    const suggestions = crossSuggest(themes, threads, new Set([src.id]), 3);
-    if (!suggestions.length) return;
-    kgEl.innerHTML = buildKgStrip('Keep going', suggestions);
-    kgEl.hidden = false;
+    const autoItems = (themes.length || threads.length)
+      ? crossSuggest(themes, threads, new Set([src.id, ...curatedIds]), Math.max(0, 3 - curated.length))
+      : [];
+    const suggestions = [...curated, ...autoItems].slice(0, 3);
+
+    if (kgEl && suggestions.length) {
+      kgEl.innerHTML = buildKgStrip('Keep going', suggestions);
+      kgEl.hidden = false;
+    }
+
+    // "Next question" — shown after the body if the piece has the field
+    const nq = src.nextQuestion || '';
+    if (nqEl && nq) {
+      nqEl.innerHTML = `<p class="reader-nq-lbl">A QUESTION TO TAKE WITH YOU</p><p class="reader-nq-q">${esc(nq)}</p>`;
+      nqEl.hidden = false;
+    }
   };
 })();
 }
