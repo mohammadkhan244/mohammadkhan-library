@@ -154,6 +154,27 @@
       actionsEl.appendChild(copyBtn);
     }
 
+    /* Next question block */
+    var nqEl = $('reader-nq');
+    if (nqEl) {
+      var nq = item.nextQuestion || '';
+      if (nq) {
+        var nqLbl = document.createElement('p');
+        nqLbl.className = 'reader-nq-lbl';
+        nqLbl.textContent = 'A QUESTION TO TAKE WITH YOU';
+        var nqQ = document.createElement('p');
+        nqQ.className = 'reader-nq-q';
+        nqQ.textContent = nq;
+        nqEl.innerHTML = '';
+        nqEl.appendChild(nqLbl);
+        nqEl.appendChild(nqQ);
+        nqEl.hidden = false;
+      } else {
+        nqEl.innerHTML = '';
+        nqEl.hidden = true;
+      }
+    }
+
     /* Fallback helper: adds external-link button to actionsEl when body can't render */
     function addFallbackLink() {
       if (!actionsEl || !item.url) return;

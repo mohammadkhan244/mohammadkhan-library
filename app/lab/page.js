@@ -120,6 +120,7 @@ export default async function LabPage() {
           <h2 className="reader-title" id="reader-title"></h2>
           <p className="reader-meta" id="reader-meta"></p>
           <div className="reader-body" id="reader-body"></div>
+          <div className="reader-nq" id="reader-nq" hidden></div>
           <div className="reader-actions" id="reader-actions"></div>
         </div>
       </div>
