@@ -113,9 +113,9 @@ td .mini{width:64px;aspect-ratio:16/9;margin:0;border-radius:4px}
 /* Title link ::after covers the whole card at z-index 1                */
 .card h3 a::after{content:'';position:absolute;inset:0;z-index:1}
 /* Foot buttons float above the title overlay                           */
-.card .foot a,.card .sh{position:relative;z-index:2}
+.card .foot a,.card .sh,.card .foot .read-inline{position:relative;z-index:2}
 /* Read link: 44px vertical hit area centred on the link                */
-.card .foot a::after{content:'';position:absolute;left:-8px;right:-8px;height:44px;top:50%;transform:translateY(-50%)}
+.card .foot a::after,.card .foot .read-inline::after{content:'';position:absolute;left:-8px;right:-8px;height:44px;top:50%;transform:translateY(-50%)}
 /* Copy link button (gallery + table): 44px vertical hit area           */
 .sh{position:relative}
 .sh::after{content:'';position:absolute;left:-8px;right:-8px;height:44px;top:50%;transform:translateY(-50%)}
@@ -215,6 +215,12 @@ footer{color:var(--muted);font:13px 'Libre Franklin',system-ui,sans-serif;border
 .xp-type{font:700 11px 'Libre Franklin',system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted)}
 .xp-title{font:700 14px/1.3 'Libre Franklin',system-ui,sans-serif;overflow-wrap:break-word;word-break:break-word}
 .xp-idea{font:400 13px/1.4 'Libre Franklin',system-ui,sans-serif;color:var(--muted);overflow-wrap:break-word;word-break:break-word}
+.xp-kind{font:400 11px/1 'Josefin Sans',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted)}
+.xp-why{font:400 14px/1.5 'Lato',system-ui,sans-serif;color:var(--muted);overflow-wrap:break-word;word-break:break-word;white-space:normal}
+/* Reader panel Next Question block */
+.reader-nq:not([hidden]){display:block;margin-top:24px;padding-top:20px;border-top:1px solid var(--border)}
+.reader-nq-lbl{font:400 11px/1 'Josefin Sans',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
+.reader-nq-q{font:400 20px/1.4 'Gilda Display',Georgia,serif;color:var(--text);margin:0;overflow-wrap:break-word;word-break:break-word}
 /* Reader panel Keep Going slot */
 .reader-kg:not([hidden]){display:block;margin-top:4px}
 /* Books shelf group toggle */
@@ -352,6 +358,14 @@ footer{color:var(--muted);font:13px 'Libre Franklin',system-ui,sans-serif;border
 .ow-title{font:600 13px/1.3 'Libre Franklin',system-ui,sans-serif;color:var(--text);margin:3px 0 auto}
 .ow-hop{font:500 11px 'Libre Franklin',system-ui,sans-serif;color:var(--accent);margin-top:8px;letter-spacing:.03em}
 
+/* off the line card (curated connection to non-story item) */
+.otl-wrap{margin-top:20px;padding-top:16px;border-top:1px solid var(--border)}
+.otl-label{display:block;font:400 11px/1 'Josefin Sans',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin-bottom:6px}
+.otl-card{display:flex;flex-direction:column;gap:4px;border:1px solid var(--border);border-radius:8px;padding:12px;min-height:44px;background:var(--bg);text-decoration:none;color:var(--text)}
+.otl-card:hover{border-color:var(--accent);background:color-mix(in srgb,var(--accent) 5%,var(--bg))}
+.otl-card:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+.otl-title{font:600 13px/1.3 'Libre Franklin',system-ui,sans-serif;color:var(--text)}
+.otl-why{font:400 13px/1.4 'Libre Franklin',system-ui,sans-serif;color:var(--muted);overflow-wrap:break-word;word-break:break-word}
 /* question card (between stop card and out the window) */
 #journey-q-card .jq-card{margin-top:28px;border:1px solid var(--border);border-radius:12px;padding:clamp(16px,2.5vw,24px);background:var(--bg)}
 .jq-card-label{font:500 11px 'Libre Franklin',system-ui,sans-serif;letter-spacing:.08em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}

@@ -20,6 +20,7 @@ export default function ReaderPanel() {
           <h2 className="reader-title" id="reader-title" />
           <p className="reader-meta" id="reader-meta" />
           <div className="reader-body" id="reader-body" />
+          <div className="reader-nq" id="reader-nq" hidden />
           <div className="reader-actions" id="reader-actions" />
           <div className="reader-kg" id="reader-kg" hidden />
         </div>

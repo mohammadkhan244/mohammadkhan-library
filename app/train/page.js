@@ -134,6 +134,7 @@ export default async function TrainPage() {
         url: s.url, aw: s.aw || '', fav: s.fav || false,
         nid: s.nid, readOnSite: s.readOnSite || false,
         thread: s.thread || [],
+        nextQuestion: s.nextQuestion || null,
         towns,
       };
     })
@@ -149,6 +150,11 @@ export default async function TrainPage() {
     journeyQuestions: journeyQs,
     threadQuestions:  threadQs,
     trainCopy:        copy.train,
+    connections:      data.connections     || [],
+    offLinePosts:     data.posts.map(p => ({ nid: p.nid, t: p.t, url: p.url, readOnSite: p.readOnSite || false })),
+    offLineBooks:     (data.notionBooks    || []).map(b => ({ nid: b.nid, t: b.t, url: b.url || '' })),
+    offLineTools:     (data.tools          || []).map(t => ({ nid: t.nid, t: t.t, url: t.url || '' })),
+    offLineProjects:  (data.projects       || []).map(p => ({ nid: p.nid, t: p.t, url: p.url || p.link1 || '' })),
   };
   const json = JSON.stringify(trainData).replace(/</g, '\\u003c');
 

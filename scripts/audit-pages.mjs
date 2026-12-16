@@ -577,6 +577,105 @@ for (const vp of VIEWPORTS) {
       await labPage.close();
     }
 
+    // ── Connections: curated-card CSS + end-of-ride question checks ──────────
+    {
+      // ── 1 & 2. xp-kind label present, xp-why not clipped ──────────────────
+      const libPage = await ctx.newPage();
+      await libPage.addInitScript(({ t }) => {
+        try {
+          localStorage.setItem('theme', t);
+          document.documentElement.setAttribute('data-theme', t);
+          localStorage.setItem('welcomed', '1');
+        } catch (_) {}
+      }, { t: theme });
+      try {
+        await libPage.goto(BASE_URL + '/library', { waitUntil: 'networkidle', timeout: 30_000 });
+      } catch {
+        await libPage.goto(BASE_URL + '/library', { waitUntil: 'domcontentloaded', timeout: 30_000 });
+      }
+      await libPage.waitForTimeout(600);
+      process.stdout.write(`  xp-checks ${vp.name}px ${theme} …`);
+
+      // Inject synthetic curated card off-screen to test CSS rules
+      const cardCheck = await libPage.evaluate(() => {
+        const wrap = document.createElement('div');
+        wrap.style.cssText = 'position:fixed;top:-9999px;left:0;width:300px;visibility:hidden';
+        wrap.innerHTML = '<div class="xp-strip"><div class="xp-card">'
+          + '<span class="xp-kind">SAME IDEA, ANOTHER ANGLE</span>'
+          + '<span class="xp-type">Story</span><span class="xp-title">Test</span>'
+          + '<span class="xp-why">A longer sentence used to verify xp-why wraps freely '
+          + 'without clipping, truncation, or overflow:hidden being applied.</span>'
+          + '</div></div>';
+        document.body.appendChild(wrap);
+        const kind = wrap.querySelector('.xp-kind');
+        const why  = wrap.querySelector('.xp-why');
+        const out  = {
+          kindPresent: !!(kind && kind.textContent.trim()),
+          whyClipped:  why ? (why.scrollHeight > why.clientHeight + 2) : null,
+        };
+        document.body.removeChild(wrap);
+        return out;
+      });
+
+      if (!cardCheck.kindPresent) {
+        flag('/library', vp.name, theme, 'CURATED_KIND_MISSING', '.xp-kind not rendered or empty in test card');
+      }
+      if (cardCheck.whyClipped === null) {
+        flag('/library', vp.name, theme, 'CURATED_WHY_MISSING', '.xp-why element not found in test card');
+      } else if (cardCheck.whyClipped) {
+        flag('/library', vp.name, theme, 'CURATED_WHY_CLIPPED', '.xp-why scrollHeight > clientHeight+2 — text is clipped');
+      }
+
+      // Also check any real .xp-why elements already in the DOM
+      const realClipped = await libPage.evaluate(() =>
+        Array.from(document.querySelectorAll('.xp-why'))
+          .filter(el => el.scrollHeight > el.clientHeight + 2)
+          .map(el => ({ text: el.textContent.trim().slice(0, 60), sh: el.scrollHeight, ch: el.clientHeight }))
+      );
+      for (const r of realClipped) {
+        flag('/library', vp.name, theme, 'CURATED_WHY_CLIPPED', `"${r.text}" sh=${r.sh} ch=${r.ch}`);
+      }
+
+      await libPage.close();
+
+      // ── 3. End-of-ride question: town-pair questions must all be non-empty ─
+      const trainPage = await ctx.newPage();
+      await trainPage.addInitScript(({ t }) => {
+        try { localStorage.setItem('theme', t); localStorage.setItem('welcomed', '1'); } catch (_) {}
+      }, { t: theme });
+      try {
+        await trainPage.goto(BASE_URL + '/train', { waitUntil: 'networkidle', timeout: 30_000 });
+      } catch {
+        await trainPage.goto(BASE_URL + '/train', { waitUntil: 'domcontentloaded', timeout: 30_000 });
+      }
+      await trainPage.waitForTimeout(400);
+
+      const qCheck = await trainPage.evaluate(() => {
+        const el = document.getElementById('train-data');
+        if (!el) return { missing: true };
+        try {
+          const d = JSON.parse(el.textContent);
+          const qs = d.questions || {};
+          const emptyKeys = Object.entries(qs)
+            .filter(([, v]) => typeof v === 'string' && !v.trim())
+            .map(([k]) => k);
+          return { total: Object.keys(qs).length, emptyKeys };
+        } catch { return { parseError: true }; }
+      });
+
+      if (qCheck.missing) {
+        flag('/train', vp.name, theme, 'TRAIN_DATA_MISSING', '#train-data not found');
+      } else if (qCheck.parseError) {
+        flag('/train', vp.name, theme, 'TRAIN_DATA_PARSE', '#train-data could not be parsed');
+      } else if (qCheck.emptyKeys && qCheck.emptyKeys.length > 0) {
+        flag('/train', vp.name, theme, 'TRAIN_END_Q_EMPTY',
+          `town-pair questions with empty value: ${qCheck.emptyKeys.slice(0, 5).join(', ')}`);
+      }
+
+      await trainPage.close();
+      process.stdout.write(' ✓\n');
+    }
+
     await ctx.close();
   }
 }
@@ -718,7 +817,7 @@ const lines = [
 if (findings.length === 0) {
   lines.push('All checks passed. ✓');
 } else {
-  const ORDER = ['OVERFLOW', 'TAP_TARGET', 'TAB_OVERLAP', 'QUOTE_MISSING', 'QUOTE_BEHIND_TAB', 'PILL_MISSING', 'PILL_MISPOSITIONED', 'CHILD_OVERFLOW', 'SHEET_BTN_BEHIND_TAB', 'READER_BTN_OVERFLOW', 'READER_SHEET_OVERFLOW', 'READER_NOT_OPENED', 'STOP_OW_GAP', 'WELCOME_TOP_CLIPPED', 'WELCOME_UNREACHABLE_END', 'WELCOME_START_MISSING', 'WELCOME_START_UNREACHABLE', 'WELCOME_SUB_MISSING', 'WELCOME_SUB_PANEL', 'WELCOME_SUB_FIELD_MISSING', 'WELCOME_SUB_FIELD_INVISIBLE', 'WELCOME_NO_CHILD', 'WELCOME_NO_INNER', 'WELCOME_NO_LAST', 'CLIPPED_TEXT', 'IMG_NO_ALT', 'CONSOLE_ERROR'];
+  const ORDER = ['OVERFLOW', 'TAP_TARGET', 'TAB_OVERLAP', 'QUOTE_MISSING', 'QUOTE_BEHIND_TAB', 'PILL_MISSING', 'PILL_MISPOSITIONED', 'CHILD_OVERFLOW', 'SHEET_BTN_BEHIND_TAB', 'READER_BTN_OVERFLOW', 'READER_SHEET_OVERFLOW', 'READER_NOT_OPENED', 'STOP_OW_GAP', 'CURATED_KIND_MISSING', 'CURATED_WHY_MISSING', 'CURATED_WHY_CLIPPED', 'TRAIN_END_Q_EMPTY', 'TRAIN_DATA_MISSING', 'TRAIN_DATA_PARSE', 'WELCOME_TOP_CLIPPED', 'WELCOME_UNREACHABLE_END', 'WELCOME_START_MISSING', 'WELCOME_START_UNREACHABLE', 'WELCOME_SUB_MISSING', 'WELCOME_SUB_PANEL', 'WELCOME_SUB_FIELD_MISSING', 'WELCOME_SUB_FIELD_INVISIBLE', 'WELCOME_NO_CHILD', 'WELCOME_NO_INNER', 'WELCOME_NO_LAST', 'CLIPPED_TEXT', 'IMG_NO_ALT', 'CONSOLE_ERROR'];
   const byType = {};
   for (const f of findings) (byType[f.type] = byType[f.type] ?? []).push(f);
 
