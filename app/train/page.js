@@ -191,11 +191,25 @@ export default async function TrainPage() {
                 <span className="train-entry-card-title">Pick a question</span>
                 <span className="train-entry-card-desc">Browse the departures board and choose your destination.</span>
               </button>
-              {/* [DRAFT] Phase 2 card — hidden until match index ships */}
-              <button className="train-entry-card" id="entry-custom" hidden>
+              <button className="train-entry-card" id="entry-custom">
                 <span className="train-entry-card-title">Bring your own thought</span>
                 <span className="train-entry-card-desc">Type what&apos;s on your mind and we&apos;ll find the closest ride.</span>
               </button>
+            </div>
+            <div id="entry-custom-form" className="entry-custom-form" hidden aria-label="Find your ride">
+              <label htmlFor="custom-thought-input" className="custom-thought-label">What are you wondering about?</label>
+              <div className="custom-thought-row">
+                <input type="text" id="custom-thought-input" className="custom-thought-input"
+                       placeholder="e.g. why do we stop questioning things"
+                       maxLength={280} autoComplete="off" spellCheck={false} />
+                <button className="custom-thought-btn" id="custom-thought-submit">Find my train</button>
+              </div>
+              <p className="custom-thought-hint" id="custom-thought-hint" aria-live="polite" aria-atomic="true"></p>
+              <div className="custom-thought-chips" role="group" aria-label="Example thoughts">
+                <button className="custom-thought-chip">Why do we trust spreadsheets more than stories</button>
+                <button className="custom-thought-chip">Should I care about people who aren&apos;t born yet</button>
+                <button className="custom-thought-chip">Why can&apos;t I quit social media</button>
+              </div>
             </div>
             <button className="train-landing-toggle" id="train-landing-toggle">How the train works ▾</button>
           </div>
@@ -298,6 +312,7 @@ export default async function TrainPage() {
       <script id="train-data" type="application/json" dangerouslySetInnerHTML={{ __html: json }} />
       <Script src="/reader.js" strategy="afterInteractive" />
       <Script src="/train.js"  strategy="afterInteractive" />
+      <Script src="/match.js"  strategy="afterInteractive" />
     </>
   );
 }

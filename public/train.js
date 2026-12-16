@@ -1484,6 +1484,17 @@ function initLanding() {
   });
 }
 
+// ── match.js API (used by /match.js) ──
+window.__train = {
+  boardStory: function(id) {
+    var s = stories.find(function(x) { return x.id === id; });
+    if (s) board_(s);
+  },
+  boardRandom: function() {
+    boardTown(pickRandom(towns).id);
+  },
+};
+
 // ── init ──
 initLanding();
 if (!restoreFromURL()) showLobby();

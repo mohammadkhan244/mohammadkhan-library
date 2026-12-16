@@ -1,0 +1,40 @@
+{
+  "_draft": true,
+  "_note": "Seed words a visitor would type. Each thread has 25-30 single words. Stored plain; matching happens at query time with prefix logic.",
+  "How do we know what is real?": [
+    "truth","lie","lies","fake","believe","belief","proof","trust","evidence","fact",
+    "media","misinformation","mislead","propaganda","illusion","doubt","verify","bias",
+    "consensus","narrative","deceive","honest","genuine","authentic","false","source",
+    "news","claim","credible","disinformation"
+  ],
+  "What do we owe the future?": [
+    "future","tomorrow","children","child","climate","generation","legacy","responsibility",
+    "planet","sustain","descendants","inherit","promise","debt","earth","environment",
+    "grandchildren","obligation","foresight","extinction","owe","invest","long","next",
+    "posterity","steward","born","unborn","yet","care"
+  ],
+  "What is a life worth?": [
+    "worth","value","meaning","purpose","success","money","salary","measure","productive",
+    "productivity","achievement","happiness","regret","identity","career","goal","fulfil",
+    "compare","deserve","enough","life","living","meaningful","point","metric","ambition",
+    "accomplish","benchmark","meaning","built","building"
+  ],
+  "Why do systems protect themselves?": [
+    "bureaucracy","institution","change","resist","power","rules","policy","reform",
+    "government","company","culture","inertia","compliance","hierarchy","control",
+    "structure","broken","slow","stuck","system","incentive","protect","interest",
+    "obstruct","inefficient","gatekeep","perpetuate","entrenched"
+  ],
+  "Why make things no one asked for?": [
+    "creative","creativity","art","make","build","write","create","curious","curiosity",
+    "project","passion","express","useless","experiment","craft","play","explore",
+    "artist","maker","purpose","pointless","demand","spontaneous","intrinsic","unasked",
+    "side","fun","hobby","tinker"
+  ],
+  "What does technology take from us?": [
+    "phone","screen","attention","distract","algorithm","social","artificial","machine",
+    "digital","internet","addict","focus","automate","robot","surveillance","data",
+    "privacy","tech","device","platform","track","monitor","online","addiction",
+    "boredom","offline","notification","scroll"
+  ]
+}
