@@ -377,6 +377,20 @@ function openReader(id, pushState) {
   };
   actionsEl.appendChild(copyBtn);
 
+  // Next question block
+  const nqEl = $('reader-nq');
+  if (nqEl) {
+    const nq = item.nextQuestion || '';
+    if (nq) {
+      nqEl.innerHTML = '<p class="reader-nq-lbl">A QUESTION TO TAKE WITH YOU</p>'
+        + '<p class="reader-nq-q">' + nq.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])) + '</p>';
+      nqEl.hidden = false;
+    } else {
+      nqEl.innerHTML = '';
+      nqEl.hidden = true;
+    }
+  }
+
   // Show panel
   const panel = $('reader-panel');
   panel.hidden = false;
