@@ -1508,3 +1508,7 @@ body:has([data-nook]){background:#0d1829}
 .btn-ride-action{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 22px;background:transparent;color:var(--accent);border:1.5px solid var(--accent);border-radius:6px;font:600 14px/1 'Josefin Sans',sans-serif;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;text-decoration:none}
 .btn-ride-action:hover{background:var(--accent);color:var(--bg)}
 .btn-ride-action:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
+
+/* Reasoning Machine embed */
+.ride-embed-wrap{width:100%;margin:4px 0 8px}
+.ride-embed-frame{width:100%;height:280px;border:1px solid var(--border);background:#0a0908;display:block;transition:height .2s ease}

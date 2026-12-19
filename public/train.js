@@ -844,13 +844,28 @@ function renderEnding() {
 
   el.innerHTML = `<div class="ride-ending-inner">
     <p class="ride-ending-line">Try it on one you heard this week.</p>
-    <div id="ride-embed-placeholder"></div>
+    <div class="ride-embed-wrap">
+      <iframe
+        src="https://think-better-nine.vercel.app/embed"
+        class="ride-embed-frame"
+        title="The Reasoning Machine"
+        loading="lazy"
+        sandbox="allow-scripts allow-same-origin allow-forms"
+      ></iframe>
+    </div>
     <div class="ride-ending-actions">
       <button class="btn-ride-action" id="copy-ride-end">Copy link to ride</button>
       <button class="btn-ride-action" id="another-q-btn">Another question</button>
     </div>
   </div>`;
   el.hidden = false;
+
+  // resize iframe on postMessage from embed
+  window.addEventListener('message', function onRmHeight(e) {
+    if (!e.data || e.data.type !== 'rm-embed-height') return;
+    const frame = el.querySelector('.ride-embed-frame');
+    if (frame) frame.style.height = Math.max(200, e.data.height) + 'px';
+  }, { once: false });
 
   const copyBtn = $('copy-ride-end');
   if (copyBtn) copyBtn.onclick = async () => doCopy(location.origin + encodeState(), copyBtn);
