@@ -220,7 +220,7 @@ footer{color:var(--muted);font:13px 'Libre Franklin',system-ui,sans-serif;border
 /* Reader panel Next Question block */
 .reader-nq:not([hidden]){display:block;margin-top:24px;padding-top:20px;border-top:1px solid var(--border)}
 .reader-nq-lbl{font:400 11px/1 'Josefin Sans',sans-serif;letter-spacing:.12em;text-transform:uppercase;color:var(--muted);margin:0 0 10px}
-.reader-nq-q{font:400 20px/1.4 'Gilda Display',Georgia,serif;color:var(--text);margin:0;overflow-wrap:break-word;word-break:break-word}
+.reader-nq-q{font:400 22px/1.4 'Gilda Display',Georgia,serif;color:var(--text);margin:0;overflow-wrap:break-word;word-break:break-word}
 /* Reader panel Keep Going slot */
 .reader-kg:not([hidden]){display:block;margin-top:4px}
 /* Books shelf group toggle */

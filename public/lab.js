@@ -382,8 +382,7 @@ function openReader(id, pushState) {
   if (nqEl) {
     const nq = item.nextQuestion || '';
     if (nq) {
-      nqEl.innerHTML = '<p class="reader-nq-lbl">A QUESTION TO TAKE WITH YOU</p>'
-        + '<p class="reader-nq-q">' + nq.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])) + '</p>';
+      nqEl.innerHTML = '<p class="reader-nq-q">' + nq.replace(/[&<>"]/g, c => ({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c])) + '</p>';
       nqEl.hidden = false;
     } else {
       nqEl.innerHTML = '';

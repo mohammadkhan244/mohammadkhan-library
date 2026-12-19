@@ -662,7 +662,7 @@ function renderOutWindow() {
   if (offLine) shownOffLine.add(offLine.item.nid);
   const offLineHtml = offLine ? (() => {
     const { item, why } = offLine;
-    const inner = `<span class="otl-label">OFF THE LINE</span><span class="otl-title">${esc(item.t)}</span><span class="otl-why">${esc(why)}</span>`;
+    const inner = `<span class="otl-title">${esc(item.t)}</span><span class="otl-why">${esc(why)}</span>`;
     return item.url
       ? `<div class="otl-wrap"><a class="otl-card" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">${inner}<span class="sr-only"> (opens in a new tab)</span></a></div>`
       : `<div class="otl-wrap"><div class="otl-card">${inner}</div></div>`;
@@ -1118,7 +1118,6 @@ function renderJourneyQuestionCard() {
   else if (jStep === 3) q = j.questionForYou  || '';
   if (!q) { el.innerHTML = ''; return; }
   el.innerHTML = '<div class="jq-card">'
-    + '<p class="jq-card-label">A question for you</p>'
     + '<p class="jq-card-q">' + esc(q) + '</p>'
     + '</div>';
 }
@@ -1146,7 +1145,6 @@ function renderQuestionCard() {
   }
   if (!q) { el.innerHTML = ''; return; }
   el.innerHTML = '<div class="jq-card">'
-    + '<p class="jq-card-label">A question for you</p>'
     + '<p class="jq-card-q">' + esc(q) + '</p>'
     + '</div>';
 }
