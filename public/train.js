@@ -70,6 +70,8 @@ let mode       = 'story';  // 'story' | 'journey'
 let curJourney = null;
 let jStep      = 0;        // 0=spark 1=trap 2=key 3=closing
 let jCarriage  = [];       // {title, url, type}
+let lastConnWhy = '';  // connection why text that led to current stop
+let firstStoryQ = '';  // opening question computed when boarding
 
 // ── helpers ──
 const townById = id => towns.find(t => t.id === id);
@@ -98,6 +100,48 @@ function getChangeLineOptions(n) {
   const autoNext = getAutoNextTown();
   const opts = pool.filter(tid => tid !== autoNext).slice(0, n);
   return opts.map(tid => townById(tid)).filter(Boolean);
+}
+
+// ── spine colour + contrast helpers ──
+function spineColor(f) {
+  const lf = (f || '').toLowerCase();
+  if (lf.includes('essay')) return '#34454c';
+  if (lf.includes('post') || lf.includes('newsletter') || lf.includes('column')) return '#d8a37b';
+  if (lf.includes('book')) return '#71502f';
+  if (lf.includes('tool') || lf.includes('project')) return '#111314';
+  return '#064f6e';
+}
+function contrastText(bg) {
+  const h = bg.replace('#', '');
+  const [r, g, b] = [0, 2, 4].map(i => parseInt(h.slice(i, i + 2), 16));
+  const lin = c => { const s = c / 255; return s <= 0.04045 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4); };
+  const lum = 0.2126 * lin(r) + 0.7152 * lin(g) + 0.0722 * lin(b);
+  const darkL = 0.2126 * lin(0x11) + 0.7152 * lin(0x13) + 0.0722 * lin(0x14);
+  const lightL = 0.2126 * lin(0xf5) + 0.7152 * lin(0xec) + 0.0722 * lin(0xc2);
+  const rD = (Math.max(lum, darkL) + 0.05) / (Math.min(lum, darkL) + 0.05);
+  const rL = (Math.max(lum, lightL) + 0.05) / (Math.min(lum, lightL) + 0.05);
+  return rD >= rL ? '#111314' : '#f5ecc2';
+}
+
+// ── curated next-stop candidates ──
+function getCuratedNextStops(nid, forSecondStop) {
+  const conns = _connsByNid[nid] || [];
+  const results = [];
+  for (const c of conns) {
+    const otherEp = c.ends.find(ep => ep.nid !== nid);
+    if (!otherEp || otherEp.type !== 'story') continue;
+    if (!c.why) continue;
+    const story = stories.find(s => s.nid === otherEp.nid);
+    if (!story || carriage.some(x => x.id === story.id)) continue;
+    results.push({ story, why: c.why, kind: c.kind || '' });
+  }
+  if (forSecondStop) {
+    results.sort((a, b) => {
+      const rank = k => k === 'Contradicts' ? 0 : k === 'Same idea from another angle' ? 1 : 2;
+      return rank(a.kind) - rank(b.kind);
+    });
+  }
+  return results;
 }
 
 // ── split-flap departures board ──
@@ -501,6 +545,10 @@ function board_(story) {
   route = [curTown];
   carriage = [];
   shownOffLine = new Set();
+  lastConnWhy = '';
+  firstStoryQ = story.question
+    || (story.thread || []).reduce((q, t) => q || threadQuestions[t] || '', '')
+    || '';
   const rideEl = $('train-ride');
   if (rideEl) rideEl.classList.remove('journey-mode');
   showRide();
@@ -607,31 +655,211 @@ function renderRoute() {
   });
 }
 
-// ── current stop card — always dark ──
+// ── current stop card ──
 function renderStop() {
   const el = $('current-stop'); if (!el || !curStory) return;
+
+  // connector above (not for first stop)
+  const connEl = $('ride-connector');
+  if (connEl) {
+    if (mode !== 'journey' && route.length > 1) {
+      const why = lastConnWhy;
+      const whyLine = why ? `<p class="rc-why-line">${esc(why)}</p>` : '';
+      connEl.innerHTML = `<div class="ride-connector-inner">
+        <svg width="2" height="72" viewBox="0 0 2 72" fill="none" aria-hidden="true" class="rc-track-svg">
+          <line x1="1" y1="0" x2="1" y2="67" class="rc-track-line" stroke-dasharray="4 6"/>
+          <circle cx="1" cy="71" r="2.5" class="rc-track-dot"/>
+        </svg>
+        ${whyLine}
+      </div>`;
+      connEl.hidden = false;
+    } else {
+      connEl.innerHTML = '';
+      connEl.hidden = true;
+    }
+  }
+
+  if (mode === 'journey') return; // journey mode renders its own stop
+
   const s = curStory;
   const inCarriage = carriage.some(c => c.id === s.id);
-  const townName = esc(townById(curTown)?.name || curTown);
-  const weekStr = s.w ? `Week ${String(s.w).padStart(3, '0')}` : '';
-  const metaParts = [weekStr, esc(s.f || ''), s.wc ? esc(fmtWc(s.wc)) : ''].filter(Boolean);
+  const spine = spineColor(s.f);
+  const metaStr = [s.f, s.w ? `Week ${String(s.w).padStart(3, '0')}` : '', s.wc ? fmtWc(s.wc) : ''].filter(Boolean).join(' · ');
+  const whyText = lastConnWhy || s.why || '';
+
+  let readBtn = '';
+  if (s.url) {
+    if (s.readOnSite && s.nid) {
+      readBtn = `<button class="btn-read-it read-inline" data-nid="${esc(s.nid)}" data-type="story" data-t="${esc(s.t)}" data-meta="${esc(metaStr)}" data-url="${esc(s.url)}">Read it</button>`;
+    } else {
+      readBtn = `<a class="btn-read-it" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">Read it<span class="sr-only"> (opens in a new tab)</span></a>`;
+    }
+  }
+
   el.innerHTML = `
-    <div class="stop-card">
-      <div class="stop-card-hd">
-        <span class="stop-town">Now stopped at · ${townName}</span>
-        <span class="stop-card-meta">${metaParts.join(' · ')}</span>
-      </div>
-      <h2 class="stop-title">${esc(s.t)}</h2>
-      ${s.aw ? `<p class="stop-desc">${esc(s.aw)}</p>` : ''}
-      <div class="stop-actions">
-        ${s.url ? (s.readOnSite && s.nid
-            ? `<button class="btn-read read-inline" data-nid="${esc(s.nid)}" data-type="story" data-t="${esc(s.t)}" data-meta="${esc(s.f || '')}${s.wc ? ' · ' + esc(fmtWc(s.wc)) : ''}" data-url="${esc(s.url)}">Read the story</button>`
-            : `<a class="btn-read" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">Read the story<span class="sr-only"> (opens in a new tab)</span></a>`)
-          : ''}
-        <button class="pickup-btn" data-id="${esc(s.id)}" ${inCarriage ? 'data-picked' : ''}>${inCarriage ? '✓ In your carriage' : 'Pick up · add to carriage'}</button>
+    <div class="stop-card-new" style="--spine:${spine}">
+      <div class="stop-spine" aria-hidden="true"></div>
+      <div class="stop-body">
+        <span class="stop-meta-new">${esc(metaStr)}</span>
+        <h2 class="stop-title-new">${esc(s.t)}</h2>
+        ${whyText ? `<p class="stop-why-new">${esc(whyText)}</p>` : ''}
+        <div class="stop-actions-new">
+          ${readBtn}
+          <button class="pickup-btn-new ${inCarriage ? 'picked' : ''}" data-id="${esc(s.id)}">${inCarriage ? '✓ In carriage' : 'Pick up'}</button>
+        </div>
       </div>
     </div>`;
-  el.querySelector('.pickup-btn').onclick = () => toggleCarriage(s);
+  el.querySelector('.pickup-btn-new').onclick = () => toggleCarriage(s);
+}
+
+// ── opening question ──
+function renderOpening() {
+  const el = $('ride-opening');
+  if (!el || mode === 'journey') { if (el) el.hidden = true; return; }
+  if (!firstStoryQ) { el.hidden = true; return; }
+  const qHtml = esc(firstStoryQ).replace(/\?$/, '<span class="ride-q-signal">?</span>');
+  el.innerHTML = `<p class="ride-q-text">${qHtml}</p>`;
+  el.hidden = false;
+}
+
+// ── ride choices (curated next-stop options) ──
+function renderRideChoices() {
+  const el = $('ride-choices');
+  if (!el || mode === 'journey') {
+    if (el) el.hidden = true;
+    return;
+  }
+  // clear journey-mode elements that occupy same DOM area
+  const owEl = $('out-window');
+  const ndWrap = $('next-dep-wrap');
+  if (owEl) owEl.innerHTML = '';
+  if (ndWrap) ndWrap.hidden = true;
+
+  const nid = curStory?.nid;
+  const isSecondStop = route.length === 1;
+  const curatedStops = nid ? getCuratedNextStops(nid, isSecondStop) : [];
+
+  // auto fallback
+  const autoStops = [];
+  if (curatedStops.length < 3) {
+    const autoNext = getAutoNextTown();
+    const changelines = getChangeLineOptions(2);
+    const opts = [autoNext, ...changelines.map(t => t.id)];
+    for (const tid of opts) {
+      if (curatedStops.length + autoStops.length >= 3) break;
+      const pool = (storiesInBothTowns(curTown, tid).length
+        ? storiesInBothTowns(curTown, tid)
+        : storiesInTown(tid))
+        .filter(s => !curatedStops.some(c => c.story.id === s.id));
+      if (!pool.length) continue;
+      autoStops.push({ story: pickRandom(pool), why: '', kind: 'auto', townId: tid });
+    }
+  }
+
+  const allChoices = [...curatedStops, ...autoStops].slice(0, 3);
+  if (!allChoices.length) { el.hidden = true; return; }
+
+  const cards = allChoices.map(({ story: s, why, townId }) => {
+    const spine = spineColor(s.f);
+    const town = townById(townId || s.towns[0]);
+    const metaStr = [s.f, town?.name || ''].filter(Boolean).join(' · ');
+    return `<button class="rc-card" data-nid="${esc(s.nid)}" data-why="${esc(why)}" data-tid="${esc(townId || s.towns[0])}" style="--spine:${spine}">
+      <div class="rc-spine" aria-hidden="true"></div>
+      <div class="rc-body">
+        <span class="rc-meta">${esc(metaStr)}</span>
+        <span class="rc-title">${esc(s.t)}</span>
+        ${why ? `<p class="rc-why">${esc(why)}</p>` : ''}
+      </div>
+    </button>`;
+  });
+
+  el.innerHTML = `<div class="rc-cards">${cards.join('')}</div>`;
+  el.hidden = false;
+
+  el.querySelectorAll('.rc-card').forEach(card => {
+    card.onclick = () => {
+      const story = stories.find(s => s.nid === card.dataset.nid);
+      if (!story) return;
+      lastConnWhy = card.dataset.why || '';
+      const nextTown = card.dataset.tid || story.towns[0];
+      if (!route.includes(nextTown)) route.push(nextTown);
+      curTown = nextTown;
+      curStory = story;
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+  });
+}
+
+// ── inline combine section (story mode) ──
+function renderCombineSection() {
+  const el = $('ride-combine-section');
+  if (!el) return;
+  if (mode === 'journey' || carriage.length < 2) { el.hidden = true; return; }
+
+  const mergeSvg = `<svg class="merge-svg" width="40" height="52" viewBox="0 0 40 52" fill="none" aria-hidden="true">
+    <line x1="10" y1="0" x2="20" y2="47" class="merge-track-line" stroke-dasharray="4 6"/>
+    <line x1="30" y1="0" x2="20" y2="47" class="merge-track-line" stroke-dasharray="4 6"/>
+    <circle cx="20" cy="50" r="2.5" class="merge-track-dot"/>
+  </svg>`;
+
+  // discovery row
+  const discPieces = carriage.filter(s => s.discovery);
+  const discoveryHtml = discPieces.length >= 2
+    ? `<div class="discovery-row">${discPieces.map(s => `<div class="discovery-col" style="--spine:${spineColor(s.f)}">
+        <div class="discovery-rule" aria-hidden="true"></div>
+        <span class="discovery-title">${esc(s.t)}</span>
+        <p class="discovery-text">${esc(s.discovery)}</p>
+      </div>`).join('')}</div>`
+    : '';
+
+  // final question
+  const last = carriage[carriage.length - 1];
+  let q = last.nextQuestion || '';
+  if (!q) {
+    for (const t of (last.thread || [])) { if (threadQuestions[t]) { q = threadQuestions[t]; break; } }
+  }
+  if (!q && carriage.length >= 2) {
+    const ta = carriage[0].towns[0], tb = last.towns[0];
+    const qs = questions[questionKey(ta, tb)] || questions[questionKey(tb, ta)] || [];
+    if (qs.length) q = pickRandom(qs);
+  }
+  const qHtml = q
+    ? `<p class="combine-final-q">${esc(q).replace(/\?$/, '<span class="q-signal">?</span>')}</p>`
+    : '';
+
+  el.innerHTML = `<div class="ride-combine-inner">
+    <div class="merge-point">${mergeSvg}</div>
+    ${discoveryHtml}
+    ${qHtml}
+  </div>`;
+  el.hidden = false;
+}
+
+// ── ending section ──
+function renderEnding() {
+  const el = $('ride-ending');
+  if (!el) return;
+  if (mode === 'journey' || carriage.length < 2) { el.hidden = true; return; }
+
+  el.innerHTML = `<div class="ride-ending-inner">
+    <p class="ride-ending-line">Try it on one you heard this week.</p>
+    <div id="ride-embed-placeholder"></div>
+    <div class="ride-ending-actions">
+      <button class="btn-ride-action" id="copy-ride-end">Copy link to ride</button>
+      <button class="btn-ride-action" id="another-q-btn">Another question</button>
+    </div>
+  </div>`;
+  el.hidden = false;
+
+  const copyBtn = $('copy-ride-end');
+  if (copyBtn) copyBtn.onclick = async () => doCopy(location.origin + encodeState(), copyBtn);
+
+  const anotherBtn = $('another-q-btn');
+  if (anotherBtn) anotherBtn.onclick = () => {
+    const pool = storiesInTown(curTown).filter(s => s.id !== curStory?.id);
+    board_(pickRandom(pool.length ? pool : storiesInTown(curTown)));
+  };
 }
 
 // ── out the window — stories in adjacent towns ──
@@ -779,17 +1007,25 @@ function updateCarriagePanel() {
     };
   });
   const combineBtn = $('panel-combine');
-  if (combineBtn) combineBtn.onclick = () => renderCombineSheet(0);
+  if (combineBtn) combineBtn.onclick = () => {
+    const sec = $('ride-combine-section');
+    if (sec && !sec.hidden) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    else renderCombineSheet(0);
+  };
 }
 
 // ── render all ride components ──
 function renderAll() {
   if (mode === 'journey') { renderJourneyAll(); return; }
   renderRoute();
+  renderOpening();
   renderStop();
-  renderQuestionCard();
-  renderOutWindow();
-  renderNextDepartures();
+  // hide journey-mode question card in story mode
+  const jqEl = $('journey-q-card');
+  if (jqEl) jqEl.innerHTML = '';
+  renderRideChoices();
+  renderCombineSection();
+  renderEnding();
   updateCarriagePanel();
   updateCarriageBar();
 }
@@ -819,6 +1055,10 @@ function toggleCarriage(s) {
   updateCarriagePanel();
   updateCarriageBar();
   renderStop();
+  if (mode !== 'journey') {
+    renderCombineSection();
+    renderEnding();
+  }
 }
 
 function updateCarriageBar() {
@@ -843,7 +1083,13 @@ function updateCarriageBar() {
   });
 
   combineBtn.hidden = carriage.length < 2;
-  combineBtn.onclick = () => renderCombineSheet(0);
+  if (carriage.length >= 2) {
+    combineBtn.onclick = () => {
+      const sec = $('ride-combine-section');
+      if (sec && !sec.hidden) sec.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      else renderCombineSheet(0);
+    };
+  }
 }
 
 // ── combine sheet ──
