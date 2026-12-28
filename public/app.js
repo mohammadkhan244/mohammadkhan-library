@@ -99,12 +99,12 @@ function crossSuggest(themes, threads, excludeIds, max) {
 
 function buildKgStrip(label, suggestions) {
   if (!suggestions.length) return '';
-  const cards = suggestions.map(({ item, kind, mainIdea, curated, kgLabel, why }) => {
+  const cards = suggestions.map(({ item, kind, mainIdea, curated, why }) => {
     const typeLabelMap = { story: 'Story', post: 'Newsletter', book: 'Book', site: 'Project' };
     const typeLabel = typeLabelMap[kind] || 'Story';
     const title = item.t || item.title || '';
     const url = item.url || '';
-    const topLine = curated && kgLabel ? `<span class="xp-kind">${esc(kgLabel)}</span>` : '';
+    const topLine = '';
     const bottomLine = curated && why
       ? `<span class="xp-why">${esc(why)}</span>`
       : (mainIdea ? `<span class="xp-idea">${esc(mainIdea)}</span>` : '');
@@ -169,26 +169,13 @@ function _resolveEndpoint(ep) {
   return null;
 }
 
-function _connKindLabel(c, viewNid) {
-  if (c.kind === 'Same idea from another angle') return 'SAME IDEA, ANOTHER ANGLE';
-  if (c.kind === 'Contradicts') return 'THE OTHER SIDE';
-  if (c.fromHint && c.toHint) {
-    const fromEp = c.ends.find(ep => {
-      const item = _resolveEndpoint(ep);
-      return item && (item.t || item.title || '').toLowerCase().startsWith(c.fromHint);
-    });
-    if (fromEp) return fromEp.nid === viewNid ? 'WHERE THIS LED' : 'WHERE THIS CAME FROM';
-  }
-  return 'BUILDS ON THIS';
-}
-
 function curatedForItem(nid) {
   return (_connsByNid[nid] || []).map(c => {
     const otherEp = c.ends.find(ep => ep.nid !== nid);
     if (!otherEp) return null;
     const item = _resolveEndpoint(otherEp);
     if (!item) return null;
-    return { item, kind: otherEp.type, kgLabel: _connKindLabel(c, nid), why: c.why, curated: true, mainIdea: '' };
+    return { item, kind: otherEp.type, why: c.why, curated: true, mainIdea: '' };
   }).filter(Boolean);
 }
 
@@ -874,7 +861,7 @@ setView(view); go();
     // "Next question" — shown after the body if the piece has the field
     const nq = src.nextQuestion || '';
     if (nqEl && nq) {
-      nqEl.innerHTML = `<p class="reader-nq-lbl">A QUESTION TO TAKE WITH YOU</p><p class="reader-nq-q">${esc(nq)}</p>`;
+      nqEl.innerHTML = `<p class="reader-nq-q">${esc(nq)}</p>`;
       nqEl.hidden = false;
     }
   };
