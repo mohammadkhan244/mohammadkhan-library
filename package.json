@@ -3,7 +3,10 @@
   "version": "1.0.0",
   "scripts": {
     "dev": "next dev",
+    "prebuild": "node scripts/build-match-index.mjs",
     "build": "next build",
+    "match:build": "node scripts/build-match-index.mjs",
+    "match:test": "node scripts/test-match.mjs",
     "start": "next start",
     "audit": "node scripts/audit-pages.mjs",
     "audit:before": "node scripts/audit-pages.mjs --label=before",

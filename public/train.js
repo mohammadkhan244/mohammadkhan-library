@@ -536,6 +536,14 @@ function startClock() {
   setTimeout(() => { tick(); setInterval(tick, 60000); }, msToNextMinute);
 }
 
+// ── Train landing: collapse after first ride ──
+function collapseLanding() {
+  var landing = $('train-landing');
+  if (!landing) return;
+  landing.classList.add('train-landing--collapsed');
+  try { sessionStorage.setItem('trainHasRidden', '1'); } catch(e) {}
+}
+
 // ── boarding ──
 function board_(story) {
   if (!story) return;
@@ -551,6 +559,7 @@ function board_(story) {
     || '';
   const rideEl = $('train-ride');
   if (rideEl) rideEl.classList.remove('journey-mode');
+  collapseLanding();
   showRide();
   renderAll();
   stopDepartureLoop();
@@ -1768,6 +1777,42 @@ function doJourneyDeparture() {
   }, 650);
 }
 
+function initLanding() {
+  try { if (sessionStorage.getItem('trainHasRidden')) collapseLanding(); } catch(e) {}
+
+  var toggle = $('train-landing-toggle');
+  if (toggle) toggle.addEventListener('click', function() {
+    var landing = $('train-landing');
+    if (landing) landing.classList.remove('train-landing--collapsed');
+  });
+
+  var entryRandom = $('entry-random');
+  if (entryRandom) entryRandom.addEventListener('click', function() {
+    boardTown(pickRandom(towns).id);
+  });
+
+  var entryPick = $('entry-pick');
+  if (entryPick) entryPick.addEventListener('click', function() {
+    var board = $('depart-board');
+    if (!board) return;
+    var reduced = window.matchMedia('(prefers-reduced-motion:reduce)').matches;
+    var top = board.getBoundingClientRect().top + window.scrollY - 60;
+    window.scrollTo({ top: Math.max(0, top), behavior: reduced ? 'instant' : 'smooth' });
+  });
+}
+
+// ── match.js API (used by /match.js) ──
+window.__train = {
+  boardStory: function(id) {
+    var s = stories.find(function(x) { return x.id === id; });
+    if (s) board_(s);
+  },
+  boardRandom: function() {
+    boardTown(pickRandom(towns).id);
+  },
+};
+
 // ── init ──
+initLanding();
 if (!restoreFromURL()) showLobby();
 }

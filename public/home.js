@@ -80,6 +80,17 @@
       if (e.key === 'Escape') { e.stopPropagation(); closeSub(); }
     });
   }
+
+  /* Nav links close the overlay so welcomed is stored before navigation */
+  overlay.addEventListener('click', function (e) {
+    var link = e.target.closest('.welcome-nav-link');
+    if (!link) return;
+    e.preventDefault();
+    var href = link.getAttribute('href');
+    var reduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    closeOverlay(false);
+    setTimeout(function () { location.href = href; }, reduced ? 0 : 160);
+  });
 })();
 
 /* home.js — front door interactivity */
