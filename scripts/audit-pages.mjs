@@ -596,34 +596,41 @@ for (const vp of VIEWPORTS) {
       await libPage.waitForTimeout(600);
       process.stdout.write(`  xp-checks ${vp.name}px ${theme} …`);
 
-      // Inject synthetic curated card off-screen to test CSS rules
+      // Inject synthetic curated card off-screen to test xp-why wrapping
       const cardCheck = await libPage.evaluate(() => {
         const wrap = document.createElement('div');
         wrap.style.cssText = 'position:fixed;top:-9999px;left:0;width:300px;visibility:hidden';
         wrap.innerHTML = '<div class="xp-strip"><div class="xp-card">'
-          + '<span class="xp-kind">SAME IDEA, ANOTHER ANGLE</span>'
           + '<span class="xp-type">Story</span><span class="xp-title">Test</span>'
           + '<span class="xp-why">A longer sentence used to verify xp-why wraps freely '
           + 'without clipping, truncation, or overflow:hidden being applied.</span>'
           + '</div></div>';
         document.body.appendChild(wrap);
-        const kind = wrap.querySelector('.xp-kind');
-        const why  = wrap.querySelector('.xp-why');
-        const out  = {
-          kindPresent: !!(kind && kind.textContent.trim()),
-          whyClipped:  why ? (why.scrollHeight > why.clientHeight + 2) : null,
-        };
+        const why = wrap.querySelector('.xp-why');
+        const out = { whyClipped: why ? (why.scrollHeight > why.clientHeight + 2) : null };
         document.body.removeChild(wrap);
         return out;
       });
 
-      if (!cardCheck.kindPresent) {
-        flag('/library', vp.name, theme, 'CURATED_KIND_MISSING', '.xp-kind not rendered or empty in test card');
-      }
       if (cardCheck.whyClipped === null) {
         flag('/library', vp.name, theme, 'CURATED_WHY_MISSING', '.xp-why element not found in test card');
       } else if (cardCheck.whyClipped) {
         flag('/library', vp.name, theme, 'CURATED_WHY_CLIPPED', '.xp-why scrollHeight > clientHeight+2 — text is clipped');
+      }
+
+      // NO_STEP_LABELS: none of the removed step labels should appear in rendered text
+      const stepLabelCheck = await libPage.evaluate(() => {
+        const banned = [
+          'SAME IDEA, ANOTHER ANGLE', 'SAME IDEA FROM ANOTHER ANGLE',
+          'THE OTHER SIDE', 'WHERE THIS LED', 'WHERE THIS CAME FROM',
+          'BUILDS ON THIS', 'OFF THE LINE',
+          'A question for you', 'A QUESTION TO TAKE WITH YOU',
+        ];
+        const text = document.body.innerText || '';
+        return banned.filter(s => text.includes(s));
+      });
+      for (const hit of stepLabelCheck) {
+        flag('/library', vp.name, theme, 'NO_STEP_LABELS', `step label still visible: "${hit}"`);
       }
 
       // Also check any real .xp-why elements already in the DOM
@@ -670,6 +677,16 @@ for (const vp of VIEWPORTS) {
       } else if (qCheck.emptyKeys && qCheck.emptyKeys.length > 0) {
         flag('/train', vp.name, theme, 'TRAIN_END_Q_EMPTY',
           `town-pair questions with empty value: ${qCheck.emptyKeys.slice(0, 5).join(', ')}`);
+      }
+
+      // NO_STEP_LABELS on /train (OFF THE LINE, A question for you)
+      const trainLabelCheck = await trainPage.evaluate(() => {
+        const banned = ['OFF THE LINE', 'A question for you', 'A QUESTION TO TAKE WITH YOU'];
+        const text = document.body.innerText || '';
+        return banned.filter(s => text.includes(s));
+      });
+      for (const hit of trainLabelCheck) {
+        flag('/train', vp.name, theme, 'NO_STEP_LABELS', `step label still visible: "${hit}"`);
       }
 
       await trainPage.close();

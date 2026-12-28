@@ -134,6 +134,9 @@ export default async function TrainPage() {
         url: s.url, aw: s.aw || '', fav: s.fav || false,
         nid: s.nid, readOnSite: s.readOnSite || false,
         thread: s.thread || [],
+        question:    s.question    || null,
+        discovery:   s.discovery   || null,
+        why:         s.why         || null,
         nextQuestion: s.nextQuestion || null,
         towns,
       };
@@ -226,13 +229,18 @@ export default async function TrainPage() {
 
           <div className="ride-layout">
             <div className="ride-main">
+              <div id="ride-opening" hidden />
+              <div id="ride-connector" hidden />
               <div id="current-stop" />
               <div id="journey-q-card" />
+              <div id="ride-choices" hidden />
               <div id="out-window" />
               <div className="next-dep-wrap" id="next-dep-wrap">
                 <p className="section-label">Or change trains</p>
                 <div className="next-departures" id="next-departures" />
               </div>
+              <div id="ride-combine-section" hidden />
+              <div id="ride-ending" hidden />
             </div>
             <aside className="carriage-panel" id="carriage-panel" aria-label="Your carriage" />
           </div>

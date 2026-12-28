@@ -104,7 +104,7 @@ function buildKgStrip(label, suggestions) {
     const typeLabel = typeLabelMap[kind] || 'Story';
     const title = item.t || item.title || '';
     const url = item.url || '';
-    const topLine = curated && kgLabel ? `<span class="xp-kind">${esc(kgLabel)}</span>` : '';
+    const topLine = '';
     const bottomLine = curated && why
       ? `<span class="xp-why">${esc(why)}</span>`
       : (mainIdea ? `<span class="xp-idea">${esc(mainIdea)}</span>` : '');
@@ -874,7 +874,7 @@ setView(view); go();
     // "Next question" — shown after the body if the piece has the field
     const nq = src.nextQuestion || '';
     if (nqEl && nq) {
-      nqEl.innerHTML = `<p class="reader-nq-lbl">A QUESTION TO TAKE WITH YOU</p><p class="reader-nq-q">${esc(nq)}</p>`;
+      nqEl.innerHTML = `<p class="reader-nq-q">${esc(nq)}</p>`;
       nqEl.hidden = false;
     }
   };
