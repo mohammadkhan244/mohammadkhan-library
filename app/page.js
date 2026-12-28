@@ -13,7 +13,7 @@ export const metadata = {
   title: 'Mohammad Khan',
   description: 'Engineer and writer. I\'m curious how things work, and why they go wrong.',
   openGraph: {
-    title: 'I write stories to see where an idea leads.',
+    title: 'I write stories to think through hard questions.',
     description: 'Engineer and writer. I\'m curious how things work, and why they go wrong.',
   },
 };

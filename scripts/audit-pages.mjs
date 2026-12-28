@@ -324,6 +324,172 @@ async function checkPage(page, route, viewport, theme, screenshotName) {
       `Quote content bottom ${quoteCheck.figBottom}px > tab bar top ${quoteCheck.tabTop}px`);
   }
 
+  // ── 12. TEXT_TOO_SMALL: computed font-size < 13px (minus listed exceptions) ──
+  const smallText = await page.evaluate(() => {
+    const isExcept = el =>
+      el.closest('.depart-board') || el.closest('.depart-timetable') ||
+      el.matches('.nook-spine-title') || el.closest('.nook-spine-title');
+    const results = [];
+    for (const el of document.querySelectorAll('*')) {
+      if (el.closest('[aria-hidden="true"]')) continue;
+      if (el.closest('svg')) continue;
+      if (el.closest('.sr-only')) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const hasDirectText = Array.from(el.childNodes)
+        .some(n => n.nodeType === 3 && (n.textContent || '').trim().length > 0);
+      if (!hasDirectText) continue;
+      if (isExcept(el)) continue;
+      const fs = parseFloat(cs.fontSize);
+      if (fs < 13) {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        results.push({
+          tag: el.tagName,
+          cls: (el.className + '').trim().slice(0, 50),
+          fs: Math.round(fs * 10) / 10,
+          text: (el.textContent || '').trim().slice(0, 60),
+        });
+      }
+    }
+    return results.slice(0, 20);
+  });
+  for (const t of smallText) {
+    flag(route, viewport, theme, 'TEXT_TOO_SMALL',
+      `${t.fs}px <${t.tag} class="${t.cls}"> "${t.text}"`);
+  }
+
+  // ── 13. SENTENCE_TOO_SMALL: p/li of 8+ words under 16px ──────────────────
+  const smallSentences = await page.evaluate(() => {
+    const isExcept = el =>
+      el.closest('.depart-board') || el.closest('.depart-timetable') ||
+      el.closest('.carriage-panel') || el.closest('[aria-hidden="true"]') ||
+      el.closest('svg');
+    const results = [];
+    for (const el of document.querySelectorAll('p, li, blockquote')) {
+      if (isExcept(el)) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      const text = (el.textContent || '').trim();
+      const words = text.split(/\s+/).filter(Boolean).length;
+      if (words < 8) continue;
+      const fs = parseFloat(cs.fontSize);
+      if (fs < 16) {
+        results.push({
+          tag: el.tagName,
+          cls: (el.className + '').trim().slice(0, 50),
+          fs: Math.round(fs * 10) / 10,
+          words,
+          text: text.slice(0, 80),
+        });
+      }
+    }
+    return results.slice(0, 15);
+  });
+  for (const t of smallSentences) {
+    flag(route, viewport, theme, 'SENTENCE_TOO_SMALL',
+      `${t.fs}px ${t.words}w <${t.tag} class="${t.cls}"> "${t.text}"`);
+  }
+
+  // ── 14. LOW_CONTRAST: text below WCAG 4.5:1 (3:1 at 24px+) ─────────────
+  const lowContrast = await page.evaluate(() => {
+    function parseRgb(c) {
+      if (!c || c === 'transparent') return null;
+      const m = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+      if (!m) return null;
+      const a = m[4] !== undefined ? +m[4] : 1;
+      if (a < 0.05) return null;
+      return { r: +m[1], g: +m[2], b: +m[3], a };
+    }
+    function lum({ r, g, b }) {
+      return [r, g, b].reduce((acc, v, i) => {
+        const s = v / 255;
+        const ch = s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        return acc + [0.2126, 0.7152, 0.0722][i] * ch;
+      }, 0);
+    }
+    function cr(c1, c2) {
+      const l1 = lum(c1), l2 = lum(c2);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+    function effectiveBg(el) {
+      // Start from the element itself so filled buttons use their own bg
+      let node = el;
+      while (node && node !== document.documentElement) {
+        const bg = parseRgb(getComputedStyle(node).backgroundColor);
+        if (bg && bg.a >= 0.9) return bg;
+        node = node.parentElement;
+      }
+      return parseRgb(getComputedStyle(document.body).backgroundColor);
+    }
+    const isExcept = el =>
+      el.closest('.depart-board') || el.closest('.depart-timetable') ||
+      el.matches('.nook-spine-title') || el.closest('.nook-spine-title') ||
+      el.closest('[aria-hidden="true"]') || el.closest('.sr-only') ||
+      el.closest('svg');
+    const results = [];
+    for (const el of document.querySelectorAll('*')) {
+      if (isExcept(el)) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      if (parseFloat(cs.opacity) < 0.1) continue;
+      const hasDirectText = Array.from(el.childNodes)
+        .some(n => n.nodeType === 3 && (n.textContent || '').trim().length > 0);
+      if (!hasDirectText) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      const fg = parseRgb(cs.color);
+      if (!fg) continue;
+      const bg = effectiveBg(el);
+      if (!bg) continue;
+      const fs = parseFloat(cs.fontSize);
+      const bold = parseInt(cs.fontWeight) >= 700;
+      const isLarge = fs >= 24 || (fs >= 18.67 && bold);
+      const threshold = isLarge ? 3.0 : 4.5;
+      const ratio = cr(fg, bg);
+      if (ratio < threshold) {
+        results.push({
+          tag: el.tagName,
+          cls: (el.className + '').trim().slice(0, 50),
+          ratio: Math.round(ratio * 100) / 100,
+          threshold,
+          fs: Math.round(fs),
+          text: (el.textContent || '').trim().slice(0, 60),
+        });
+      }
+    }
+    return results.slice(0, 15);
+  });
+  for (const c of lowContrast) {
+    flag(route, viewport, theme, 'LOW_CONTRAST',
+      `${c.ratio}:1 (need ${c.threshold}:1) ${c.fs}px <${c.tag} class="${c.cls}"> "${c.text}"`);
+  }
+
+  // ── 15. MULTIPLE_PRIMARY: more than one filled button in viewport ──────────
+  const primaryBtns = await page.evaluate(() => {
+    const FILLED_SELS = ['.btn-primary', '.btn-ride-on', '.fd-btn-primary', '.ni-enter-btn'];
+    const visible = [];
+    for (const sel of FILLED_SELS) {
+      for (const el of document.querySelectorAll(sel)) {
+        if (el.closest('[aria-hidden="true"]') || el.closest('[hidden]')) continue;
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') continue;
+        const r = el.getBoundingClientRect();
+        if (r.width > 0 && r.height > 0 && r.top < window.innerHeight && r.bottom > 0) {
+          visible.push({ sel, text: (el.textContent || '').trim().slice(0, 60) });
+        }
+      }
+    }
+    return visible;
+  });
+  if (primaryBtns.length > 1) {
+    const summary = primaryBtns.map(b => `"${b.text}"(${b.sel})`).join(', ');
+    flag(route, viewport, theme, 'MULTIPLE_PRIMARY',
+      `${primaryBtns.length} filled buttons visible: ${summary}`);
+  }
+
   // ── Screenshot (viewport, not full-page) ────────────────────────────────────
   // Scroll back to top for a consistent screenshot.
   await page.evaluate(() => window.scrollTo(0, 0));
@@ -834,7 +1000,7 @@ const lines = [
 if (findings.length === 0) {
   lines.push('All checks passed. ✓');
 } else {
-  const ORDER = ['OVERFLOW', 'TAP_TARGET', 'TAB_OVERLAP', 'QUOTE_MISSING', 'QUOTE_BEHIND_TAB', 'PILL_MISSING', 'PILL_MISPOSITIONED', 'CHILD_OVERFLOW', 'SHEET_BTN_BEHIND_TAB', 'READER_BTN_OVERFLOW', 'READER_SHEET_OVERFLOW', 'READER_NOT_OPENED', 'STOP_OW_GAP', 'CURATED_KIND_MISSING', 'CURATED_WHY_MISSING', 'CURATED_WHY_CLIPPED', 'TRAIN_END_Q_EMPTY', 'TRAIN_DATA_MISSING', 'TRAIN_DATA_PARSE', 'WELCOME_TOP_CLIPPED', 'WELCOME_UNREACHABLE_END', 'WELCOME_START_MISSING', 'WELCOME_START_UNREACHABLE', 'WELCOME_SUB_MISSING', 'WELCOME_SUB_PANEL', 'WELCOME_SUB_FIELD_MISSING', 'WELCOME_SUB_FIELD_INVISIBLE', 'WELCOME_NO_CHILD', 'WELCOME_NO_INNER', 'WELCOME_NO_LAST', 'CLIPPED_TEXT', 'IMG_NO_ALT', 'CONSOLE_ERROR'];
+  const ORDER = ['OVERFLOW', 'MULTIPLE_PRIMARY', 'LOW_CONTRAST', 'TEXT_TOO_SMALL', 'SENTENCE_TOO_SMALL', 'TAP_TARGET', 'TAB_OVERLAP', 'QUOTE_MISSING', 'QUOTE_BEHIND_TAB', 'PILL_MISSING', 'PILL_MISPOSITIONED', 'CHILD_OVERFLOW', 'SHEET_BTN_BEHIND_TAB', 'READER_BTN_OVERFLOW', 'READER_SHEET_OVERFLOW', 'READER_NOT_OPENED', 'STOP_OW_GAP', 'CURATED_KIND_MISSING', 'CURATED_WHY_MISSING', 'CURATED_WHY_CLIPPED', 'TRAIN_END_Q_EMPTY', 'TRAIN_DATA_MISSING', 'TRAIN_DATA_PARSE', 'WELCOME_TOP_CLIPPED', 'WELCOME_UNREACHABLE_END', 'WELCOME_START_MISSING', 'WELCOME_START_UNREACHABLE', 'WELCOME_SUB_MISSING', 'WELCOME_SUB_PANEL', 'WELCOME_SUB_FIELD_MISSING', 'WELCOME_SUB_FIELD_INVISIBLE', 'WELCOME_NO_CHILD', 'WELCOME_NO_INNER', 'WELCOME_NO_LAST', 'CLIPPED_TEXT', 'IMG_NO_ALT', 'NO_STEP_LABELS', 'CONSOLE_ERROR'];
   const byType = {};
   for (const f of findings) (byType[f.type] = byType[f.type] ?? []).push(f);
 
