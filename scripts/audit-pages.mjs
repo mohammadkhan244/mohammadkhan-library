@@ -125,6 +125,7 @@ async function rideStopAudit(page) {
       // metadata labels and notification chips are not prose sentences
       if (el.closest('.stop-meta-new') || el.classList.contains('stop-meta-new')) continue;
       if (el.closest('.match-banner') || el.classList.contains('match-banner')) continue;
+      if (el.closest('.cp-src')) continue; // bridge link in carriage panel sidebar — not prose
       const cs = getComputedStyle(el);
       if (cs.display === 'none' || cs.visibility === 'hidden') continue;
       const r = el.getBoundingClientRect();
@@ -498,7 +499,8 @@ async function checkPage(page, route, viewport, theme, screenshotName) {
       el.closest('[aria-hidden="true"]') || el.closest('svg') ||
       // metadata labels and notification chips are not prose sentences
       el.closest('.stop-meta-new') || el.classList.contains('stop-meta-new') ||
-      el.closest('.match-banner') || el.classList.contains('match-banner');
+      el.closest('.match-banner') || el.classList.contains('match-banner') ||
+      el.closest('.cp-src'); // bridge link in carriage panel sidebar — not prose
     const results = [];
     for (const el of document.querySelectorAll('*')) {
       if (isExcept(el)) continue;
