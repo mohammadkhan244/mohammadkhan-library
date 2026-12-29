@@ -1111,7 +1111,7 @@ body:has([data-nook]){background:#0d1829}
 .journey-mode .next-departures{flex-direction:column;border:none;border-radius:0;overflow:visible}
 .j-dep-other{margin-top:24px}
 .j-dep-ticket{all:unset;display:block;width:100%;box-sizing:border-box;padding:14px 16px;border:1px solid var(--border);border-top:0;background:var(--bg);cursor:pointer;text-align:left}
-.j-dep-ticket:first-child{border-top:1px solid var(--border);border-radius:8px 8px 0 0}
+.j-dep-other .section-label+.j-dep-ticket{border-top:1px solid var(--border);border-radius:8px 8px 0 0;margin-top:10px}
 .j-dep-ticket:last-child{border-radius:0 0 8px 8px}
 .j-dep-ticket:hover{background:color-mix(in srgb,var(--accent) 6%,var(--bg))}
 .j-dep-ticket:focus-visible{outline:2px solid var(--signal);outline-offset:-2px}
