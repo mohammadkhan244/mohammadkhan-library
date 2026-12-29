@@ -118,6 +118,15 @@
   /* Nook — always Violet Night */
   --vandyke-brown:   #4b3317; /* Vandyke Brown — window frame */
 
+  /* ── Type scale ── */
+  --fs-label: 13px;
+  --fs-small: 14px;
+  --fs-body:  16px;
+  --fs-read:  18px;
+  --fs-h3:    22px;
+  --fs-h2:    30px;
+  --fs-h1:    clamp(34px,5vw,52px);
+
   /* Departures board — always dark, both themes */
   --depart-bg:         #111314; /* Black */
   --depart-text:       #f5ecc2; /* Sulphur Yellow */

@@ -72,6 +72,7 @@ let jStep      = 0;        // 0=spark 1=trap 2=key 3=closing
 let jCarriage  = [];       // {title, url, type}
 let lastConnWhy = '';  // connection why text that led to current stop
 let firstStoryQ = '';  // opening question computed when boarding
+let passedThrough = []; // every story shown as current stop this ride
 
 // ── helpers ──
 const townById = id => towns.find(t => t.id === id);
@@ -552,10 +553,14 @@ function board_(story) {
   curTown = story.towns[0];
   route = [curTown];
   carriage = [];
+  passedThrough = [story];
   shownOffLine = new Set();
   lastConnWhy = '';
   firstStoryQ = story.question
     || (story.thread || []).reduce((q, t) => q || threadQuestions[t] || '', '')
+    // last resort: any thread question keeps the opening from being blank
+    || pickRandom(Object.values(threadQuestions).filter(Boolean))
+    || pickRandom(Object.values(questions).flat().filter(Boolean))
     || '';
   const rideEl = $('train-ride');
   if (rideEl) rideEl.classList.remove('journey-mode');
@@ -571,13 +576,24 @@ function stopDepartureLoop() {
   if (departTimer) { clearTimeout(departTimer); departTimer = null; }
 }
 
+// prefer a story that has an opening question so the first stop isn't silent
+function pickStoryWithQ(ss) {
+  const withQ = ss.filter(s => s.question || (s.thread || []).some(t => threadQuestions[t]));
+  return pickRandom(withQ.length ? withQ : ss);
+}
+
+// random boarding: pick from ALL stories to guarantee an opening question exists
+function boardRandom() {
+  board_(pickStoryWithQ(stories));
+}
+
 function boardTown(townId) {
   const ss = storiesInTown(townId);
   if (!ss.length) return;
-  board_(pickRandom(ss));
+  board_(pickStoryWithQ(ss));
 }
 
-$('board-random').onclick = () => boardTown(pickRandom(towns).id);
+$('board-random').onclick = boardRandom;
 
 // ── show/hide lobby/ride ──
 function showLobby() {
@@ -666,13 +682,15 @@ function renderRoute() {
 
 // ── current stop card ──
 function renderStop() {
-  const el = $('current-stop'); if (!el || !curStory) return;
+  const el = $('current-stop'); if (!el) return;
+  if (mode !== 'journey' && !curStory) return;
 
   // connector above (not for first stop)
   const connEl = $('ride-connector');
   if (connEl) {
-    if (mode !== 'journey' && route.length > 1) {
-      const why = lastConnWhy;
+    const showConn = (mode !== 'journey' && route.length > 1) || (mode === 'journey' && jStep > 0);
+    if (showConn) {
+      const why = mode === 'journey' ? '' : lastConnWhy;
       const whyLine = why ? `<p class="rc-why-line">${esc(why)}</p>` : '';
       connEl.innerHTML = `<div class="ride-connector-inner">
         <svg width="2" height="72" viewBox="0 0 2 72" fill="none" aria-hidden="true" class="rc-track-svg">
@@ -688,7 +706,7 @@ function renderStop() {
     }
   }
 
-  if (mode === 'journey') return; // journey mode renders its own stop
+  if (mode === 'journey') { renderJourneyStop(); return; }
 
   const s = curStory;
   const inCarriage = carriage.some(c => c.id === s.id);
@@ -721,12 +739,16 @@ function renderStop() {
   el.querySelector('.pickup-btn-new').onclick = () => toggleCarriage(s);
 }
 
-// ── opening question ──
+// ── opening question — only on first stop ──
 function renderOpening() {
   const el = $('ride-opening');
-  if (!el || mode === 'journey') { if (el) el.hidden = true; return; }
-  if (!firstStoryQ) { el.hidden = true; return; }
-  const qHtml = esc(firstStoryQ).replace(/\?$/, '<span class="ride-q-signal">?</span>');
+  if (!el) return;
+  // hide on any stop after the first (route-bar line is sufficient context from stop 2 onwards)
+  const pastFirstStop = mode === 'journey' ? jStep > 0 : route.length > 1;
+  if (pastFirstStop) { el.hidden = true; return; }
+  const q = mode === 'journey' ? curJourney?.question : firstStoryQ;
+  if (!q) { el.hidden = true; return; }
+  const qHtml = esc(q).replace(/\?$/, '<span class="ride-q-signal">?</span>');
   el.innerHTML = `<p class="ride-q-text">${qHtml}</p>`;
   el.hidden = false;
 }
@@ -736,6 +758,7 @@ function renderRideChoices() {
   const el = $('ride-choices');
   if (!el || mode === 'journey') {
     if (el) el.hidden = true;
+    if (mode === 'journey') renderJourneyNextDep();
     return;
   }
   // clear journey-mode elements that occupy same DOM area
@@ -794,17 +817,25 @@ function renderRideChoices() {
       if (!route.includes(nextTown)) route.push(nextTown);
       curTown = nextTown;
       curStory = story;
+      passedThrough.push(story);
       renderAll();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
   });
 }
 
-// ── inline combine section (story mode) ──
+// ── inline combine section ──
 function renderCombineSection() {
   const el = $('ride-combine-section');
   if (!el) return;
-  if (mode === 'journey' || carriage.length < 2) { el.hidden = true; return; }
+
+  if (mode === 'journey') {
+    // at the ending (jStep=3), always show for the final Q — merge SVG/pieces only if 2+ picks
+    if (jStep !== 3 && jCarriage.length < 2) { el.hidden = true; return; }
+  } else {
+    // show when 2+ picks OR the ride has reached 4 stops (passedThrough tracks story count)
+    if (carriage.length < 2 && passedThrough.length < 4) { el.hidden = true; return; }
+  }
 
   const mergeSvg = `<svg class="merge-svg" width="40" height="52" viewBox="0 0 40 52" fill="none" aria-hidden="true">
     <line x1="10" y1="0" x2="20" y2="47" class="merge-track-line" stroke-dasharray="4 6"/>
@@ -812,33 +843,65 @@ function renderCombineSection() {
     <circle cx="20" cy="50" r="2.5" class="merge-track-dot"/>
   </svg>`;
 
-  // discovery row
-  const discPieces = carriage.filter(s => s.discovery);
-  const discoveryHtml = discPieces.length >= 2
-    ? `<div class="discovery-row">${discPieces.map(s => `<div class="discovery-col" style="--spine:${spineColor(s.f)}">
-        <div class="discovery-rule" aria-hidden="true"></div>
-        <span class="discovery-title">${esc(s.t)}</span>
-        <p class="discovery-text">${esc(s.discovery)}</p>
-      </div>`).join('')}</div>`
-    : '';
+  // discovery row (story mode only)
+  let discoveryHtml = '';
+  let discPieces = [];
+  if (mode !== 'journey') {
+    // use picked-up pieces for discovery; fall back to last 2 passed-through if fewer than 2 picks
+    const srcPieces = carriage.length >= 2 ? carriage : passedThrough.slice(-2);
+    discPieces = srcPieces.filter(s => s.discovery);
+    discoveryHtml = discPieces.length >= 2
+      ? `<div class="discovery-row">${discPieces.map(s => `<div class="discovery-col" style="--spine:${spineColor(s.f)}">
+          <div class="discovery-rule" aria-hidden="true"></div>
+          <span class="discovery-title">${esc(s.t)}</span>
+          <p class="discovery-text">${esc(s.discovery)}</p>
+        </div>`).join('')}</div>`
+      : '';
+  }
 
   // final question
-  const last = carriage[carriage.length - 1];
-  let q = last.nextQuestion || '';
-  if (!q) {
-    for (const t of (last.thread || [])) { if (threadQuestions[t]) { q = threadQuestions[t]; break; } }
+  let q = '';
+  if (mode === 'journey') {
+    q = curJourney?.questionForYou || curJourney?.question || '';
+    if (!q) q = pickRandom(Object.values(threadQuestions).filter(Boolean)) || '';
+    if (!q) q = pickRandom(Object.values(questions).flat().filter(Boolean)) || '';
+  } else {
+    // use picks if available, otherwise last 2 stories passed through
+    const pcs = carriage.length >= 2 ? carriage : passedThrough.slice(-2);
+    const last = pcs[pcs.length - 1];
+    // 1. last piece's nextQuestion
+    if (last) q = last.nextQuestion || '';
+    // 2. thread Q from last piece
+    if (!q && last) {
+      for (const t of (last.thread || [])) { if (threadQuestions[t]) { q = threadQuestions[t]; break; } }
+    }
+    // 3. thread Q from any story in this ride
+    if (!q) {
+      for (const p of passedThrough) {
+        for (const t of (p.thread || [])) { if (threadQuestions[t]) { q = threadQuestions[t]; break; } }
+        if (q) break;
+      }
+    }
+    // 4. town-pair Q
+    if (!q && pcs.length >= 2) {
+      const ta = pcs[0].towns[0], tb = last.towns[0];
+      const qs = questions[questionKey(ta, tb)] || questions[questionKey(tb, ta)] || [];
+      if (qs.length) q = pickRandom(qs);
+    }
+    // 5. any Q from the data set
+    if (!q) {
+      const allQs = Object.values(questions).flat().filter(Boolean);
+      if (allQs.length) q = pickRandom(allQs);
+    }
   }
-  if (!q && carriage.length >= 2) {
-    const ta = carriage[0].towns[0], tb = last.towns[0];
-    const qs = questions[questionKey(ta, tb)] || questions[questionKey(tb, ta)] || [];
-    if (qs.length) q = pickRandom(qs);
-  }
+
   const qHtml = q
     ? `<p class="combine-final-q">${esc(q).replace(/\?$/, '<span class="q-signal">?</span>')}</p>`
     : '';
 
+  // only show merge SVG when there is a question to anchor it to
   el.innerHTML = `<div class="ride-combine-inner">
-    <div class="merge-point">${mergeSvg}</div>
+    ${qHtml ? `<div class="merge-point">${mergeSvg}</div>` : ''}
     ${discoveryHtml}
     ${qHtml}
   </div>`;
@@ -849,7 +912,11 @@ function renderCombineSection() {
 function renderEnding() {
   const el = $('ride-ending');
   if (!el) return;
-  if (mode === 'journey' || carriage.length < 2) { el.hidden = true; return; }
+  // show at jStep=3 (journey) OR 2+ picks (story) OR 4th stop reached (story)
+  if (mode === 'journey' ? jStep !== 3 : (carriage.length < 2 && passedThrough.length < 4)) { el.hidden = true; return; }
+
+  const talkHref  = '/work';
+  const talkLabel = esc(trainCopy.startConversation || 'Start a conversation');
 
   el.innerHTML = `<div class="ride-ending-inner">
     <p class="ride-ending-line">Try it on one you heard this week.</p>
@@ -864,14 +931,16 @@ function renderEnding() {
     </div>
     <div class="ride-ending-actions">
       <button class="btn-ride-action" id="copy-ride-end">Copy link to ride</button>
-      <button class="btn-ride-action" id="another-q-btn">Another question</button>
+      <button class="btn-ride-action" id="another-q-btn">Ride another line</button>
     </div>
+    <a href="${talkHref}" class="ride-conv-link">${talkLabel}</a>
   </div>`;
   el.hidden = false;
 
-  // resize iframe on postMessage from embed
+  // resize iframe on postMessage from embed — restrict to known embed origin
   window.addEventListener('message', function onRmHeight(e) {
     if (!e.data || e.data.type !== 'rm-embed-height') return;
+    if (e.origin !== 'https://think-better-nine.vercel.app') return;
     const frame = el.querySelector('.ride-embed-frame');
     if (frame) frame.style.height = Math.max(200, e.data.height) + 'px';
   }, { once: false });
@@ -880,10 +949,19 @@ function renderEnding() {
   if (copyBtn) copyBtn.onclick = async () => doCopy(location.origin + encodeState(), copyBtn);
 
   const anotherBtn = $('another-q-btn');
-  if (anotherBtn) anotherBtn.onclick = () => {
-    const pool = storiesInTown(curTown).filter(s => s.id !== curStory?.id);
-    board_(pickRandom(pool.length ? pool : storiesInTown(curTown)));
-  };
+  if (anotherBtn) {
+    if (mode === 'journey') {
+      anotherBtn.onclick = () => {
+        const others = journeys.filter(jj => jj.slug !== curJourney?.slug);
+        if (others.length) boardJourney(pickRandom(others));
+      };
+    } else {
+      anotherBtn.onclick = () => {
+        const pool = storiesInTown(curTown).filter(s => s.id !== curStory?.id);
+        board_(pickRandom(pool.length ? pool : storiesInTown(curTown)));
+      };
+    }
+  }
 }
 
 // ── out the window — stories in adjacent towns ──
@@ -944,6 +1022,7 @@ function renderOutWindow() {
       if (!route.includes(tid)) route.push(tid);
       curTown = tid;
       curStory = story;
+      passedThrough.push(story);
       renderAll();
       window.scrollTo({ top: 0, behavior: 'smooth' });
     };
@@ -1040,13 +1119,11 @@ function updateCarriagePanel() {
 
 // ── render all ride components ──
 function renderAll() {
-  if (mode === 'journey') { renderJourneyAll(); return; }
-  renderRoute();
+  if (mode === 'journey') renderJourneyRoute(); else renderRoute();
   renderOpening();
   renderStop();
-  // hide journey-mode question card in story mode
-  const jqEl = $('journey-q-card');
-  if (jqEl) jqEl.innerHTML = '';
+  if (mode === 'journey') renderJourneyQuestionCard();
+  else { const jqEl = $('journey-q-card'); if (jqEl) jqEl.innerHTML = ''; }
   renderRideChoices();
   renderCombineSection();
   renderEnding();
@@ -1062,6 +1139,7 @@ function moveToTown(tid) {
   if (!route.includes(tid)) route.push(tid);
   curTown = tid;
   curStory = pickRandom(pool);
+  passedThrough.push(curStory);
   renderAll();
   window.scrollTo({ top: 0, behavior: 'smooth' });
 }
@@ -1323,12 +1401,7 @@ function boardJourney(j, keepCarriage) {
 }
 
 function renderJourneyAll() {
-  renderJourneyRoute();
-  renderJourneyStop();
-  renderJourneyQuestionCard();
-  renderJourneyNextDep();
-  updateJourneyCarriagePanel();
-  updateJourneyCarriageBar();
+  renderAll();
 }
 
 // ── Journey route strip ──
@@ -1385,7 +1458,7 @@ function renderJourneyQuestionCard() {
   let q = '';
   if (jStep === 1)      q = j.problemQuestion || '';
   else if (jStep === 2) q = j.fixQuestion     || '';
-  else if (jStep === 3) q = j.questionForYou  || '';
+  // jStep=3 questionForYou goes in #ride-combine-section, not here
   if (!q) { el.innerHTML = ''; return; }
   el.innerHTML = '<div class="jq-card">'
     + '<p class="jq-card-q">' + esc(q) + '</p>'
@@ -1447,8 +1520,6 @@ function renderJourneyStop() {
 
   if (jStep === 0) {
     html = '<div class="stop-card">'
-      + '<div class="stop-card-hd"><span class="stop-town">A question worth asking</span></div>'
-      + '<h2 class="stop-title">' + esc(j.question) + '</h2>'
       + '<p class="stop-desc">' + esc(j.before) + '</p>'
       + '</div>';
   } else if (jStep === 1) {
@@ -1488,19 +1559,11 @@ function renderJourneyStop() {
         + '</div>';
     }
   } else {
-    const randomJ   = pickRandom(journeys.filter(jj => jj.slug !== j.slug));
-    const rideHref  = randomJ ? '/train?j=' + randomJ.slug : '/train';
-    const rideLabel = trainCopy.rideAnotherLine   || 'Ride another line';
-    const talkLabel = trainCopy.startConversation || 'Start a conversation';
     const more = j.morePieces && j.morePieces.length
       ? '<div class="fd-journey-more"><p class="fd-journey-more-label">MORE ON THIS</p>' + jPiecesHtml(j.morePieces) + '</div>'
       : '';
     html = '<div class="stop-card">'
       + '<p class="stop-desc">' + esc(j.after) + '</p>'
-      + '<div class="fd-journey-closing-actions">'
-      + '<a href="' + rideHref + '" class="btn-sec">' + esc(rideLabel) + '</a>'
-      + '<a href="/work" class="btn-sec">' + esc(talkLabel) + '</a>'
-      + '</div>'
       + more
       + '</div>';
   }
@@ -1554,9 +1617,8 @@ function renderJourneyNextDep() {
   el.innerHTML =
     '<button class="btn-ride-on">' + esc(trainCopy.rideOn || 'Ride on →') + '</button>'
     + (changeJs.length
-      ? '<div class="j-dep-other">' + changeJs.map(cj =>
+      ? '<div class="j-dep-other"><p class="section-label">Or change trains</p>' + changeJs.map(cj =>
           '<button class="j-dep-ticket" data-slug="' + esc(cj.slug) + '">'
-          + '<span class="j-dep-label">' + esc(ctLabel) + '</span>'
           + '<span class="j-dep-q">' + esc(cj.question) + '</span>'
           + '</button>'
         ).join('') + '</div>'
@@ -1589,6 +1651,7 @@ function toggleJCarriage(piece) {
   }
   try { sessionStorage.setItem('nook-carriage', JSON.stringify(jCarriage.map(p => ({id: p.url, t: p.title, url: p.url})))); } catch(e) {}
   renderJourneyStop();
+  renderCombineSection();
   updateJourneyCarriagePanel();
   updateJourneyCarriageBar();
 }
@@ -1787,9 +1850,7 @@ function initLanding() {
   });
 
   var entryRandom = $('entry-random');
-  if (entryRandom) entryRandom.addEventListener('click', function() {
-    boardTown(pickRandom(towns).id);
-  });
+  if (entryRandom) entryRandom.addEventListener('click', boardRandom);
 
   var entryPick = $('entry-pick');
   if (entryPick) entryPick.addEventListener('click', function() {
@@ -1807,9 +1868,7 @@ window.__train = {
     var s = stories.find(function(x) { return x.id === id; });
     if (s) board_(s);
   },
-  boardRandom: function() {
-    boardTown(pickRandom(towns).id);
-  },
+  boardRandom: boardRandom,
 };
 
 // ── init ──

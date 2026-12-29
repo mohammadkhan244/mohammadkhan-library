@@ -273,7 +273,6 @@ export default async function TrainPage() {
               <div id="ride-choices" hidden />
               <div id="out-window" />
               <div className="next-dep-wrap" id="next-dep-wrap">
-                <p className="section-label">Or change trains</p>
                 <div className="next-departures" id="next-departures" />
               </div>
               <div id="ride-combine-section" hidden />

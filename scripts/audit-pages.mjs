@@ -42,6 +42,138 @@ function flag(route, viewport, theme, type, detail) {
   findings.push({ route, viewport, theme, type, detail });
 }
 
+// ── Per-stop ride audit: visual checks run inside a live ride page ────────────
+async function rideStopAudit(page) {
+  return page.evaluate(() => {
+    const issues = [];
+    function parseRgb(c) {
+      if (!c || c === 'transparent') return null;
+      const m = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+      if (!m) return null;
+      const a = m[4] !== undefined ? +m[4] : 1;
+      if (a < 0.05) return null;
+      return { r: +m[1], g: +m[2], b: +m[3], a };
+    }
+    function lum({ r, g, b }) {
+      return [r, g, b].reduce((acc, v, i) => {
+        const s = v / 255;
+        const ch = s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        return acc + [0.2126, 0.7152, 0.0722][i] * ch;
+      }, 0);
+    }
+    function cr(c1, c2) {
+      const l1 = lum(c1), l2 = lum(c2);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+    function effectiveBg(el) {
+      let node = el;
+      while (node && node !== document.documentElement) {
+        const bg = parseRgb(getComputedStyle(node).backgroundColor);
+        if (bg && bg.a >= 0.9) return bg;
+        node = node.parentElement;
+      }
+      return parseRgb(getComputedStyle(document.body).backgroundColor);
+    }
+    // LOW_CONTRAST
+    const lcExcept = el => el.matches('.nook-spine-title') || el.closest('.nook-spine-title') || el.closest('[aria-hidden="true"]') || el.closest('.sr-only') || el.closest('svg');
+    let lcCount = 0;
+    for (const el of document.querySelectorAll('*')) {
+      if (lcCount >= 5) break;
+      if (lcExcept(el)) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.1) continue;
+      const hasText = Array.from(el.childNodes).some(n => n.nodeType === 3 && (n.textContent || '').trim());
+      if (!hasText) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      const fg = parseRgb(cs.color);
+      if (!fg) continue;
+      const bg = effectiveBg(el);
+      if (!bg) continue;
+      const fs = parseFloat(cs.fontSize), bold = parseInt(cs.fontWeight) >= 700;
+      const isLarge = fs >= 24 || (fs >= 18.67 && bold);
+      const threshold = isLarge ? 3.0 : 4.5;
+      const ratio = cr(fg, bg);
+      if (ratio < threshold) {
+        issues.push({ type: 'LOW_CONTRAST', detail: `${Math.round(ratio * 100) / 100}:1 (need ${threshold}:1) ${Math.round(fs)}px <${el.tagName} class="${(el.className + '').trim().slice(0, 50)}"> "${(el.textContent || '').trim().slice(0, 60)}"` });
+        lcCount++;
+      }
+    }
+    // TEXT_TOO_SMALL
+    const ttsExcept = el => el.matches('.flap-ch') || el.closest('.flap-ch') || el.matches('.nook-spine-title') || el.closest('.nook-spine-title');
+    let ttsCount = 0;
+    for (const el of document.querySelectorAll('*')) {
+      if (ttsCount >= 5) break;
+      if (el.closest('[aria-hidden="true"]') || el.closest('svg') || el.closest('.sr-only')) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const hasText = Array.from(el.childNodes).some(n => n.nodeType === 3 && (n.textContent || '').trim());
+      if (!hasText || ttsExcept(el)) continue;
+      const fs = parseFloat(cs.fontSize);
+      if (fs < 13) {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        issues.push({ type: 'TEXT_TOO_SMALL', detail: `${Math.round(fs * 10) / 10}px <${el.tagName} class="${(el.className + '').trim().slice(0, 50)}"> "${(el.textContent || '').trim().slice(0, 60)}"` });
+        ttsCount++;
+      }
+    }
+    // SENTENCE_TOO_SMALL
+    let stsCount = 0;
+    for (const el of document.querySelectorAll('*')) {
+      if (stsCount >= 5) break;
+      if (el.closest('.depart-board') || el.closest('.depart-timetable') || el.closest('[aria-hidden="true"]') || el.closest('svg')) continue;
+      // metadata labels and notification chips are not prose sentences
+      if (el.closest('.stop-meta-new') || el.classList.contains('stop-meta-new')) continue;
+      if (el.closest('.match-banner') || el.classList.contains('match-banner')) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      const directText = Array.from(el.childNodes).filter(n => n.nodeType === 3).map(n => n.textContent || '').join(' ').trim();
+      const words = directText.split(/\s+/).filter(Boolean).length;
+      if (words < 8) continue;
+      const fs = parseFloat(cs.fontSize);
+      if (fs < 16) {
+        issues.push({ type: 'SENTENCE_TOO_SMALL', detail: `${Math.round(fs * 10) / 10}px ${words}w <${el.tagName} class="${(el.className + '').trim().slice(0, 50)}"> "${directText.slice(0, 80)}"` });
+        stsCount++;
+      }
+    }
+    // MULTIPLE_PRIMARY (including <a> styled as buttons)
+    const parseRgb2 = c => {
+      if (!c || c === 'transparent') return null;
+      const m = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+      if (!m || +(m[4] ?? 1) < 0.1) return null;
+      return { r: +m[1], g: +m[2], b: +m[3] };
+    };
+    const eqBg2 = (a, b) => a && b && a.r === b.r && a.g === b.g && a.b === b.b;
+    const pageBg2 = parseRgb2(getComputedStyle(document.body).backgroundColor);
+    const primVisible = [];
+    for (const el of document.querySelectorAll('button, a, [role="button"], input[type="submit"], input[type="button"]')) {
+      if (el.closest('[aria-hidden="true"]') || el.closest('[hidden]')) continue;
+      if (el.hasAttribute('aria-pressed') || el.hasAttribute('aria-selected')) continue;
+      // route dots are decorative navigation indicators, not CTA buttons
+      if (el.classList.contains('rd-dot')) continue;
+      // active tab bar links use filled bg as current-page indicator, not a CTA
+      if (el.closest('.train-tabs') || el.closest('.train-nav') || el.closest('.fd-tabs')) continue;
+      // welcome overlay is a full-screen mode, not a competing CTA context
+      if (el.closest('.welcome-overlay')) continue;
+      // picked state buttons show selection state, not a primary action
+      if (el.hasAttribute('data-picked') || el.classList.contains('picked')) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0 || r.top >= window.innerHeight || r.bottom <= 0) continue;
+      const bg = parseRgb2(cs.backgroundColor);
+      if (!bg || eqBg2(bg, pageBg2)) continue;
+      primVisible.push({ cls: (el.className + '').trim().slice(0, 60), text: (el.textContent || '').trim().slice(0, 60) });
+    }
+    if (primVisible.length > 1) {
+      issues.push({ type: 'MULTIPLE_PRIMARY', detail: `${primVisible.length} filled buttons visible: ${primVisible.map(b => `"${b.text}"(${b.cls})`).join(', ')}` });
+    }
+    return issues;
+  });
+}
+
 // ── Connectivity check ────────────────────────────────────────────────────────
 async function checkServer() {
   try {
@@ -322,6 +454,194 @@ async function checkPage(page, route, viewport, theme, screenshotName) {
     if (quoteCheck?.missing) flag(route, viewport, theme, 'QUOTE_MISSING', '.sq-footer-wrap not found on required page');
     if (quoteCheck?.covered) flag(route, viewport, theme, 'QUOTE_BEHIND_TAB',
       `Quote content bottom ${quoteCheck.figBottom}px > tab bar top ${quoteCheck.tabTop}px`);
+  }
+
+  // ── 12. TEXT_TOO_SMALL: computed font-size < 13px (minus listed exceptions) ──
+  const smallText = await page.evaluate(() => {
+    const isExcept = el =>
+      el.matches('.flap-ch') || el.closest('.flap-ch') ||
+      el.matches('.nook-spine-title') || el.closest('.nook-spine-title');
+    const results = [];
+    for (const el of document.querySelectorAll('*')) {
+      if (el.closest('[aria-hidden="true"]')) continue;
+      if (el.closest('svg')) continue;
+      if (el.closest('.sr-only')) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const hasDirectText = Array.from(el.childNodes)
+        .some(n => n.nodeType === 3 && (n.textContent || '').trim().length > 0);
+      if (!hasDirectText) continue;
+      if (isExcept(el)) continue;
+      const fs = parseFloat(cs.fontSize);
+      if (fs < 13) {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        results.push({
+          tag: el.tagName,
+          cls: (el.className + '').trim().slice(0, 50),
+          fs: Math.round(fs * 10) / 10,
+          text: (el.textContent || '').trim().slice(0, 60),
+        });
+      }
+    }
+    return results.slice(0, 20);
+  });
+  for (const t of smallText) {
+    flag(route, viewport, theme, 'TEXT_TOO_SMALL',
+      `${t.fs}px <${t.tag} class="${t.cls}"> "${t.text}"`);
+  }
+
+  // ── 13. SENTENCE_TOO_SMALL: any element with 8+ words of its own text under 16px ──
+  const smallSentences = await page.evaluate(() => {
+    const isExcept = el =>
+      el.closest('.depart-board') || el.closest('.depart-timetable') ||
+      el.closest('[aria-hidden="true"]') || el.closest('svg') ||
+      // metadata labels and notification chips are not prose sentences
+      el.closest('.stop-meta-new') || el.classList.contains('stop-meta-new') ||
+      el.closest('.match-banner') || el.classList.contains('match-banner');
+    const results = [];
+    for (const el of document.querySelectorAll('*')) {
+      if (isExcept(el)) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      const directText = Array.from(el.childNodes)
+        .filter(n => n.nodeType === 3)
+        .map(n => n.textContent || '')
+        .join(' ')
+        .trim();
+      const words = directText.split(/\s+/).filter(Boolean).length;
+      if (words < 8) continue;
+      const fs = parseFloat(cs.fontSize);
+      if (fs < 16) {
+        results.push({
+          tag: el.tagName,
+          cls: (el.className + '').trim().slice(0, 50),
+          fs: Math.round(fs * 10) / 10,
+          words,
+          text: directText.slice(0, 80),
+        });
+      }
+    }
+    return results.slice(0, 15);
+  });
+  for (const t of smallSentences) {
+    flag(route, viewport, theme, 'SENTENCE_TOO_SMALL',
+      `${t.fs}px ${t.words}w <${t.tag} class="${t.cls}"> "${t.text}"`);
+  }
+
+  // ── 14. LOW_CONTRAST: text below WCAG 4.5:1 (3:1 at 24px+) ─────────────
+  const lowContrast = await page.evaluate(() => {
+    function parseRgb(c) {
+      if (!c || c === 'transparent') return null;
+      const m = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+      if (!m) return null;
+      const a = m[4] !== undefined ? +m[4] : 1;
+      if (a < 0.05) return null;
+      return { r: +m[1], g: +m[2], b: +m[3], a };
+    }
+    function lum({ r, g, b }) {
+      return [r, g, b].reduce((acc, v, i) => {
+        const s = v / 255;
+        const ch = s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        return acc + [0.2126, 0.7152, 0.0722][i] * ch;
+      }, 0);
+    }
+    function cr(c1, c2) {
+      const l1 = lum(c1), l2 = lum(c2);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+    function effectiveBg(el) {
+      // Start from the element itself so filled buttons use their own bg
+      let node = el;
+      while (node && node !== document.documentElement) {
+        const bg = parseRgb(getComputedStyle(node).backgroundColor);
+        if (bg && bg.a >= 0.9) return bg;
+        node = node.parentElement;
+      }
+      return parseRgb(getComputedStyle(document.body).backgroundColor);
+    }
+    const isExcept = el =>
+      el.matches('.nook-spine-title') || el.closest('.nook-spine-title') ||
+      el.closest('[aria-hidden="true"]') || el.closest('.sr-only') ||
+      el.closest('svg');
+    const results = [];
+    for (const el of document.querySelectorAll('*')) {
+      if (isExcept(el)) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      if (parseFloat(cs.opacity) < 0.1) continue;
+      const hasDirectText = Array.from(el.childNodes)
+        .some(n => n.nodeType === 3 && (n.textContent || '').trim().length > 0);
+      if (!hasDirectText) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      const fg = parseRgb(cs.color);
+      if (!fg) continue;
+      const bg = effectiveBg(el);
+      if (!bg) continue;
+      const fs = parseFloat(cs.fontSize);
+      const bold = parseInt(cs.fontWeight) >= 700;
+      const isLarge = fs >= 24 || (fs >= 18.67 && bold);
+      const threshold = isLarge ? 3.0 : 4.5;
+      const ratio = cr(fg, bg);
+      if (ratio < threshold) {
+        results.push({
+          tag: el.tagName,
+          cls: (el.className + '').trim().slice(0, 50),
+          ratio: Math.round(ratio * 100) / 100,
+          threshold,
+          fs: Math.round(fs),
+          text: (el.textContent || '').trim().slice(0, 60),
+        });
+      }
+    }
+    return results.slice(0, 15);
+  });
+  for (const c of lowContrast) {
+    flag(route, viewport, theme, 'LOW_CONTRAST',
+      `${c.ratio}:1 (need ${c.threshold}:1) ${c.fs}px <${c.tag} class="${c.cls}"> "${c.text}"`);
+  }
+
+  // ── 15. MULTIPLE_PRIMARY: more than one filled button in viewport ──────────
+  const primaryBtns = await page.evaluate(() => {
+    const parseRgb = c => {
+      if (!c || c === 'transparent') return null;
+      const m = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+      if (!m) return null;
+      if (+(m[4] ?? 1) < 0.1) return null;
+      return { r: +m[1], g: +m[2], b: +m[3] };
+    };
+    const eqBg = (a, b) => a && b && a.r === b.r && a.g === b.g && a.b === b.b;
+    const pageBg = parseRgb(getComputedStyle(document.body).backgroundColor);
+    const visible = [];
+    for (const el of document.querySelectorAll('button, a, [role="button"], input[type="submit"], input[type="button"]')) {
+      if (el.closest('[aria-hidden="true"]') || el.closest('[hidden]')) continue;
+      if (el.hasAttribute('aria-pressed') || el.hasAttribute('aria-selected')) continue;
+      // route dots are decorative navigation indicators, not CTA buttons
+      if (el.classList.contains('rd-dot')) continue;
+      // active tab bar links use filled bg as current-page indicator, not a CTA
+      if (el.closest('.train-tabs') || el.closest('.train-nav') || el.closest('.fd-tabs')) continue;
+      // welcome overlay is a full-screen mode, not a competing CTA context
+      if (el.closest('.welcome-overlay')) continue;
+      // picked state buttons show selection state, not a primary action
+      if (el.hasAttribute('data-picked') || el.classList.contains('picked')) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0 || r.top >= window.innerHeight || r.bottom <= 0) continue;
+      const bg = parseRgb(cs.backgroundColor);
+      if (!bg) continue;                // transparent
+      if (eqBg(bg, pageBg)) continue;  // ghost-on-bg style (same as page — visually unfilled)
+      visible.push({ cls: (el.className + '').trim().slice(0, 60), text: (el.textContent || '').trim().slice(0, 60) });
+    }
+    return visible;
+  });
+  if (primaryBtns.length > 1) {
+    const summary = primaryBtns.map(b => `"${b.text}"(${b.cls})`).join(', ');
+    flag(route, viewport, theme, 'MULTIPLE_PRIMARY',
+      `${primaryBtns.length} filled buttons visible: ${summary}`);
   }
 
   // ── Screenshot (viewport, not full-page) ────────────────────────────────────
@@ -693,6 +1013,144 @@ for (const vp of VIEWPORTS) {
       process.stdout.write(' ✓\n');
     }
 
+    // ── RIDE_LAYOUT: board row, #board-random, custom thought → ride to end ──
+    {
+      const RIDE_ENTRIES = [
+        {
+          name: 'board-row',
+          // Always click a real .depart-row (no boardStory() shortcut)
+          start: async p => { const r = await p.$('.depart-row'); if (r) await r.click(); },
+        },
+        {
+          name: 'board-random',
+          start: async p => { const r = await p.$('#board-random'); if (r) await r.click(); },
+        },
+        {
+          name: 'custom-thought',
+          start: async p => {
+            const ec = await p.$('#entry-custom');
+            if (ec) { await ec.click(); await p.waitForTimeout(400); }
+            const inp = await p.$('#custom-thought-input');
+            const btn = await p.$('#custom-thought-submit');
+            if (inp && btn) { await inp.fill('a winding story'); await btn.click(); }
+          },
+        },
+      ];
+
+      // Run each entry twice: once picking up every piece, once skipping all
+      for (const pickAll of [true, false]) {
+        for (const entry of RIDE_ENTRIES) {
+          const runLabel = `${entry.name}:${pickAll ? 'pick' : 'skip'}`;
+          const ridePage = await ctx.newPage();
+          await ridePage.addInitScript(({ t }) => {
+            try { localStorage.setItem('theme', t); document.documentElement.setAttribute('data-theme', t); localStorage.setItem('welcomed', '1'); } catch (_) {}
+          }, { t: theme });
+          try {
+            await ridePage.goto(BASE_URL + '/train', { waitUntil: 'networkidle', timeout: 30_000 });
+          } catch {
+            await ridePage.goto(BASE_URL + '/train', { waitUntil: 'domcontentloaded', timeout: 30_000 });
+          }
+          await ridePage.waitForTimeout(500);
+          process.stdout.write(`  ride-layout ${runLabel} ${vp.name}px ${theme} …`);
+
+          // Deduplicate per-stop visual issues so the same finding isn't flagged 4× per run
+          const seenVisual = new Set();
+          const flagVisualOnce = (type, detail) => {
+            const key = `${type}::${detail.slice(0, 100)}`;
+            if (seenVisual.has(key)) return;
+            seenVisual.add(key);
+            flag('/train', vp.name, theme, type, `[${runLabel}] ${detail}`);
+          };
+
+          try {
+            await entry.start(ridePage);
+            await ridePage.waitForTimeout(800);
+
+            // Ride must have started (lobby hidden)
+            const rideStarted = await ridePage.$('#train-ride:not([hidden])');
+            if (!rideStarted) {
+              flag('/train', vp.name, theme, 'RIDE_LAYOUT', `${runLabel}: #train-ride not visible after boarding`);
+            }
+
+            // Per-stop visual checks at stop 1
+            for (const issue of await rideStopAudit(ridePage)) flagVisualOnce(issue.type, `@stop1 ${issue.detail}`);
+
+            // Opening question must be present and non-empty
+            const openQText = await ridePage.evaluate(() => {
+              const el = document.getElementById('ride-opening');
+              if (!el || el.hidden) return null;
+              return (el.textContent || '').trim() || null;
+            });
+            if (!openQText) flag('/train', vp.name, theme, 'RIDE_LAYOUT', `${runLabel}: #ride-opening missing or empty after boarding`);
+
+            // Auto-ride to ending
+            let atEnd = false;
+            let stopCount = 1;
+            for (let step = 0; step < 20; step++) {
+              if (await ridePage.$('#ride-ending:not([hidden])')) { atEnd = true; break; }
+              if (pickAll) {
+                const pu_story = await ridePage.$('.pickup-btn-new:not(.picked)');
+                if (pu_story) { await pu_story.click(); await ridePage.waitForTimeout(300); continue; }
+                const pu_journey = await ridePage.$('.j-pickup:not([data-picked])');
+                if (pu_journey) { await pu_journey.click(); await ridePage.waitForTimeout(300); continue; }
+              }
+              const rc = await ridePage.$('.rc-card');
+              if (rc) {
+                await rc.click();
+                await ridePage.waitForTimeout(600);
+                stopCount++;
+                for (const issue of await rideStopAudit(ridePage)) flagVisualOnce(issue.type, `@stop${stopCount} ${issue.detail}`);
+                continue;
+              }
+              const ro = await ridePage.$('.btn-ride-on');
+              if (ro) {
+                await ro.click();
+                await ridePage.waitForTimeout(600);
+                stopCount++;
+                for (const issue of await rideStopAudit(ridePage)) flagVisualOnce(issue.type, `@stop${stopCount} ${issue.detail}`);
+                continue;
+              }
+              break;
+            }
+
+            if (!atEnd) {
+              flag('/train', vp.name, theme, 'RIDE_LAYOUT', `${runLabel}: could not reach #ride-ending (auto-ride exhausted after ${stopCount} stops)`);
+            } else {
+              // Per-stop visual checks at ending
+              for (const issue of await rideStopAudit(ridePage)) flagVisualOnce(issue.type, `@ending ${issue.detail}`);
+
+              // Final question: must be in #ride-combine-section, non-empty, not duplicated in journey-q-card
+              const finalQResult = await ridePage.evaluate(() => {
+                const combineEl = document.getElementById('ride-combine-section');
+                if (!combineEl || combineEl.hidden) return { missing: true };
+                const qEl = combineEl.querySelector('.combine-final-q');
+                if (!qEl || !(qEl.textContent || '').trim()) return { empty: true };
+                const jqEl = document.getElementById('journey-q-card');
+                if (jqEl && !jqEl.hidden && (jqEl.textContent || '').trim()) {
+                  const jqText = (jqEl.querySelector('.jq-card-q')?.textContent || '').trim();
+                  const combineText = qEl.textContent.trim();
+                  if (jqText && combineText && jqText === combineText) return { duplicate: true, text: combineText.slice(0, 60) };
+                }
+                return { ok: true };
+              });
+              if (finalQResult.missing)    flag('/train', vp.name, theme, 'RIDE_LAYOUT', `${runLabel}: #ride-combine-section not visible at ending (final Q missing)`);
+              else if (finalQResult.empty) flag('/train', vp.name, theme, 'RIDE_LAYOUT', `${runLabel}: final question is empty`);
+              else if (finalQResult.duplicate) flag('/train', vp.name, theme, 'RIDE_LAYOUT', `${runLabel}: final question appears twice (journey-q-card + combine-section): "${finalQResult.text}"`);
+
+              // Tool embed frame must be present
+              const embed = await ridePage.$('#ride-ending .ride-embed-frame');
+              if (!embed) flag('/train', vp.name, theme, 'RIDE_LAYOUT', `${runLabel}: .ride-embed-frame not found inside #ride-ending`);
+            }
+          } catch (e) {
+            flag('/train', vp.name, theme, 'RIDE_LAYOUT', `${runLabel}: error — ${e.message.slice(0, 120)}`);
+          }
+
+          await ridePage.close();
+          process.stdout.write(' ✓\n');
+        }
+      }
+    }
+
     await ctx.close();
   }
 }
@@ -834,7 +1292,7 @@ const lines = [
 if (findings.length === 0) {
   lines.push('All checks passed. ✓');
 } else {
-  const ORDER = ['OVERFLOW', 'TAP_TARGET', 'TAB_OVERLAP', 'QUOTE_MISSING', 'QUOTE_BEHIND_TAB', 'PILL_MISSING', 'PILL_MISPOSITIONED', 'CHILD_OVERFLOW', 'SHEET_BTN_BEHIND_TAB', 'READER_BTN_OVERFLOW', 'READER_SHEET_OVERFLOW', 'READER_NOT_OPENED', 'STOP_OW_GAP', 'CURATED_KIND_MISSING', 'CURATED_WHY_MISSING', 'CURATED_WHY_CLIPPED', 'TRAIN_END_Q_EMPTY', 'TRAIN_DATA_MISSING', 'TRAIN_DATA_PARSE', 'WELCOME_TOP_CLIPPED', 'WELCOME_UNREACHABLE_END', 'WELCOME_START_MISSING', 'WELCOME_START_UNREACHABLE', 'WELCOME_SUB_MISSING', 'WELCOME_SUB_PANEL', 'WELCOME_SUB_FIELD_MISSING', 'WELCOME_SUB_FIELD_INVISIBLE', 'WELCOME_NO_CHILD', 'WELCOME_NO_INNER', 'WELCOME_NO_LAST', 'CLIPPED_TEXT', 'IMG_NO_ALT', 'CONSOLE_ERROR'];
+  const ORDER = ['OVERFLOW', 'MULTIPLE_PRIMARY', 'LOW_CONTRAST', 'TEXT_TOO_SMALL', 'SENTENCE_TOO_SMALL', 'TAP_TARGET', 'TAB_OVERLAP', 'QUOTE_MISSING', 'QUOTE_BEHIND_TAB', 'PILL_MISSING', 'PILL_MISPOSITIONED', 'CHILD_OVERFLOW', 'SHEET_BTN_BEHIND_TAB', 'READER_BTN_OVERFLOW', 'READER_SHEET_OVERFLOW', 'READER_NOT_OPENED', 'STOP_OW_GAP', 'CURATED_KIND_MISSING', 'CURATED_WHY_MISSING', 'CURATED_WHY_CLIPPED', 'TRAIN_END_Q_EMPTY', 'TRAIN_DATA_MISSING', 'TRAIN_DATA_PARSE', 'RIDE_LAYOUT', 'WELCOME_TOP_CLIPPED', 'WELCOME_UNREACHABLE_END', 'WELCOME_START_MISSING', 'WELCOME_START_UNREACHABLE', 'WELCOME_SUB_MISSING', 'WELCOME_SUB_PANEL', 'WELCOME_SUB_FIELD_MISSING', 'WELCOME_SUB_FIELD_INVISIBLE', 'WELCOME_NO_CHILD', 'WELCOME_NO_INNER', 'WELCOME_NO_LAST', 'CLIPPED_TEXT', 'IMG_NO_ALT', 'NO_STEP_LABELS', 'CONSOLE_ERROR'];
   const byType = {};
   for (const f of findings) (byType[f.type] = byType[f.type] ?? []).push(f);
 

@@ -70,8 +70,8 @@ export default async function LibraryPage() {
   const metricCards = [
     { key: 'wp', raw: metrics.weeksPublished, val: fmtNum(metrics.weeksPublished), label: bm.weeksPublished?.label, cmp: bm.weeksPublished?.comparison },
     { key: 'wc', raw: metrics.words,          val: fmtNum(metrics.words),          label: bm.words?.label,          cmp: bm.words?.comparison },
-    { key: 'sc', raw: metrics.stories,        val: fmtNum(metrics.stories),        label: bm.stories?.label,        cmp: bm.stories?.comparison },
     { key: 'aw', raw: metrics.avgWords,       val: fmtNum(metrics.avgWords),       label: bm.avgWords?.label,       cmp: bm.avgWords?.comparison },
+    { key: 'sc', raw: metrics.stories,        val: fmtNum(metrics.stories),        label: bm.stories?.label,        cmp: bm.stories?.comparison },
     { key: 'br', raw: metrics.booksRead,      val: fmtNum(metrics.booksRead),      label: bm.booksRead?.label,      cmp: bm.booksRead?.comparison },
   ].filter(({ raw }) => raw > 0);
 
