@@ -42,6 +42,138 @@ function flag(route, viewport, theme, type, detail) {
   findings.push({ route, viewport, theme, type, detail });
 }
 
+// ── Per-stop ride audit: visual checks run inside a live ride page ────────────
+async function rideStopAudit(page) {
+  return page.evaluate(() => {
+    const issues = [];
+    function parseRgb(c) {
+      if (!c || c === 'transparent') return null;
+      const m = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+      if (!m) return null;
+      const a = m[4] !== undefined ? +m[4] : 1;
+      if (a < 0.05) return null;
+      return { r: +m[1], g: +m[2], b: +m[3], a };
+    }
+    function lum({ r, g, b }) {
+      return [r, g, b].reduce((acc, v, i) => {
+        const s = v / 255;
+        const ch = s <= 0.03928 ? s / 12.92 : Math.pow((s + 0.055) / 1.055, 2.4);
+        return acc + [0.2126, 0.7152, 0.0722][i] * ch;
+      }, 0);
+    }
+    function cr(c1, c2) {
+      const l1 = lum(c1), l2 = lum(c2);
+      return (Math.max(l1, l2) + 0.05) / (Math.min(l1, l2) + 0.05);
+    }
+    function effectiveBg(el) {
+      let node = el;
+      while (node && node !== document.documentElement) {
+        const bg = parseRgb(getComputedStyle(node).backgroundColor);
+        if (bg && bg.a >= 0.9) return bg;
+        node = node.parentElement;
+      }
+      return parseRgb(getComputedStyle(document.body).backgroundColor);
+    }
+    // LOW_CONTRAST
+    const lcExcept = el => el.matches('.nook-spine-title') || el.closest('.nook-spine-title') || el.closest('[aria-hidden="true"]') || el.closest('.sr-only') || el.closest('svg');
+    let lcCount = 0;
+    for (const el of document.querySelectorAll('*')) {
+      if (lcCount >= 5) break;
+      if (lcExcept(el)) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || parseFloat(cs.opacity) < 0.1) continue;
+      const hasText = Array.from(el.childNodes).some(n => n.nodeType === 3 && (n.textContent || '').trim());
+      if (!hasText) continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 || r.height === 0) continue;
+      const fg = parseRgb(cs.color);
+      if (!fg) continue;
+      const bg = effectiveBg(el);
+      if (!bg) continue;
+      const fs = parseFloat(cs.fontSize), bold = parseInt(cs.fontWeight) >= 700;
+      const isLarge = fs >= 24 || (fs >= 18.67 && bold);
+      const threshold = isLarge ? 3.0 : 4.5;
+      const ratio = cr(fg, bg);
+      if (ratio < threshold) {
+        issues.push({ type: 'LOW_CONTRAST', detail: `${Math.round(ratio * 100) / 100}:1 (need ${threshold}:1) ${Math.round(fs)}px <${el.tagName} class="${(el.className + '').trim().slice(0, 50)}"> "${(el.textContent || '').trim().slice(0, 60)}"` });
+        lcCount++;
+      }
+    }
+    // TEXT_TOO_SMALL
+    const ttsExcept = el => el.matches('.flap-ch') || el.closest('.flap-ch') || el.matches('.nook-spine-title') || el.closest('.nook-spine-title');
+    let ttsCount = 0;
+    for (const el of document.querySelectorAll('*')) {
+      if (ttsCount >= 5) break;
+      if (el.closest('[aria-hidden="true"]') || el.closest('svg') || el.closest('.sr-only')) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const hasText = Array.from(el.childNodes).some(n => n.nodeType === 3 && (n.textContent || '').trim());
+      if (!hasText || ttsExcept(el)) continue;
+      const fs = parseFloat(cs.fontSize);
+      if (fs < 13) {
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        issues.push({ type: 'TEXT_TOO_SMALL', detail: `${Math.round(fs * 10) / 10}px <${el.tagName} class="${(el.className + '').trim().slice(0, 50)}"> "${(el.textContent || '').trim().slice(0, 60)}"` });
+        ttsCount++;
+      }
+    }
+    // SENTENCE_TOO_SMALL
+    let stsCount = 0;
+    for (const el of document.querySelectorAll('*')) {
+      if (stsCount >= 5) break;
+      if (el.closest('.depart-board') || el.closest('.depart-timetable') || el.closest('[aria-hidden="true"]') || el.closest('svg')) continue;
+      // metadata labels and notification chips are not prose sentences
+      if (el.closest('.stop-meta-new') || el.classList.contains('stop-meta-new')) continue;
+      if (el.closest('.match-banner') || el.classList.contains('match-banner')) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width === 0 && r.height === 0) continue;
+      const directText = Array.from(el.childNodes).filter(n => n.nodeType === 3).map(n => n.textContent || '').join(' ').trim();
+      const words = directText.split(/\s+/).filter(Boolean).length;
+      if (words < 8) continue;
+      const fs = parseFloat(cs.fontSize);
+      if (fs < 16) {
+        issues.push({ type: 'SENTENCE_TOO_SMALL', detail: `${Math.round(fs * 10) / 10}px ${words}w <${el.tagName} class="${(el.className + '').trim().slice(0, 50)}"> "${directText.slice(0, 80)}"` });
+        stsCount++;
+      }
+    }
+    // MULTIPLE_PRIMARY (including <a> styled as buttons)
+    const parseRgb2 = c => {
+      if (!c || c === 'transparent') return null;
+      const m = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+      if (!m || +(m[4] ?? 1) < 0.1) return null;
+      return { r: +m[1], g: +m[2], b: +m[3] };
+    };
+    const eqBg2 = (a, b) => a && b && a.r === b.r && a.g === b.g && a.b === b.b;
+    const pageBg2 = parseRgb2(getComputedStyle(document.body).backgroundColor);
+    const primVisible = [];
+    for (const el of document.querySelectorAll('button, a, [role="button"], input[type="submit"], input[type="button"]')) {
+      if (el.closest('[aria-hidden="true"]') || el.closest('[hidden]')) continue;
+      if (el.hasAttribute('aria-pressed') || el.hasAttribute('aria-selected')) continue;
+      // route dots are decorative navigation indicators, not CTA buttons
+      if (el.classList.contains('rd-dot')) continue;
+      // active tab bar links use filled bg as current-page indicator, not a CTA
+      if (el.closest('.train-tabs') || el.closest('.train-nav') || el.closest('.fd-tabs')) continue;
+      // welcome overlay is a full-screen mode, not a competing CTA context
+      if (el.closest('.welcome-overlay')) continue;
+      // picked state buttons show selection state, not a primary action
+      if (el.hasAttribute('data-picked') || el.classList.contains('picked')) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0 || r.top >= window.innerHeight || r.bottom <= 0) continue;
+      const bg = parseRgb2(cs.backgroundColor);
+      if (!bg || eqBg2(bg, pageBg2)) continue;
+      primVisible.push({ cls: (el.className + '').trim().slice(0, 60), text: (el.textContent || '').trim().slice(0, 60) });
+    }
+    if (primVisible.length > 1) {
+      issues.push({ type: 'MULTIPLE_PRIMARY', detail: `${primVisible.length} filled buttons visible: ${primVisible.map(b => `"${b.text}"(${b.cls})`).join(', ')}` });
+    }
+    return issues;
+  });
+}
+
 // ── Connectivity check ────────────────────────────────────────────────────────
 async function checkServer() {
   try {
@@ -363,7 +495,10 @@ async function checkPage(page, route, viewport, theme, screenshotName) {
   const smallSentences = await page.evaluate(() => {
     const isExcept = el =>
       el.closest('.depart-board') || el.closest('.depart-timetable') ||
-      el.closest('[aria-hidden="true"]') || el.closest('svg');
+      el.closest('[aria-hidden="true"]') || el.closest('svg') ||
+      // metadata labels and notification chips are not prose sentences
+      el.closest('.stop-meta-new') || el.classList.contains('stop-meta-new') ||
+      el.closest('.match-banner') || el.classList.contains('match-banner');
     const results = [];
     for (const el of document.querySelectorAll('*')) {
       if (isExcept(el)) continue;
@@ -481,9 +616,17 @@ async function checkPage(page, route, viewport, theme, screenshotName) {
     const eqBg = (a, b) => a && b && a.r === b.r && a.g === b.g && a.b === b.b;
     const pageBg = parseRgb(getComputedStyle(document.body).backgroundColor);
     const visible = [];
-    for (const el of document.querySelectorAll('button, [role="button"], input[type="submit"], input[type="button"]')) {
+    for (const el of document.querySelectorAll('button, a, [role="button"], input[type="submit"], input[type="button"]')) {
       if (el.closest('[aria-hidden="true"]') || el.closest('[hidden]')) continue;
       if (el.hasAttribute('aria-pressed') || el.hasAttribute('aria-selected')) continue;
+      // route dots are decorative navigation indicators, not CTA buttons
+      if (el.classList.contains('rd-dot')) continue;
+      // active tab bar links use filled bg as current-page indicator, not a CTA
+      if (el.closest('.train-tabs') || el.closest('.train-nav') || el.closest('.fd-tabs')) continue;
+      // welcome overlay is a full-screen mode, not a competing CTA context
+      if (el.closest('.welcome-overlay')) continue;
+      // picked state buttons show selection state, not a primary action
+      if (el.hasAttribute('data-picked') || el.classList.contains('picked')) continue;
       const cs = getComputedStyle(el);
       if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') continue;
       const r = el.getBoundingClientRect();
@@ -872,30 +1015,18 @@ for (const vp of VIEWPORTS) {
 
     // ── RIDE_LAYOUT: board row, #board-random, custom thought → ride to end ──
     {
-      // board-row uses a specific story-with-question for a deterministic opening-Q check
       const RIDE_ENTRIES = [
         {
           name: 'board-row',
-          checkOpeningQ: true,
-          start: async p => {
-            const knownId = await p.evaluate(() => {
-              const el = document.getElementById('train-data');
-              if (!el) return null;
-              try { return (JSON.parse(el.textContent).stories || []).find(s => s.question)?.id || null; }
-              catch { return null; }
-            });
-            if (knownId) await p.evaluate(id => window.__train && window.__train.boardStory(id), knownId);
-            else { const r = await p.$('.depart-row'); if (r) await r.click(); }
-          },
+          // Always click a real .depart-row (no boardStory() shortcut)
+          start: async p => { const r = await p.$('.depart-row'); if (r) await r.click(); },
         },
         {
           name: 'board-random',
-          checkOpeningQ: false,  // random pick may land on a story with no question
           start: async p => { const r = await p.$('#board-random'); if (r) await r.click(); },
         },
         {
           name: 'custom-thought',
-          checkOpeningQ: false,
           start: async p => {
             const ec = await p.$('#entry-custom');
             if (ec) { await ec.click(); await p.waitForTimeout(400); }
@@ -906,78 +1037,117 @@ for (const vp of VIEWPORTS) {
         },
       ];
 
-      for (const entry of RIDE_ENTRIES) {
-        const ridePage = await ctx.newPage();
-        await ridePage.addInitScript(({ t }) => {
-          try { localStorage.setItem('theme', t); document.documentElement.setAttribute('data-theme', t); localStorage.setItem('welcomed', '1'); } catch (_) {}
-        }, { t: theme });
-        try {
-          await ridePage.goto(BASE_URL + '/train', { waitUntil: 'networkidle', timeout: 30_000 });
-        } catch {
-          await ridePage.goto(BASE_URL + '/train', { waitUntil: 'domcontentloaded', timeout: 30_000 });
+      // Run each entry twice: once picking up every piece, once skipping all
+      for (const pickAll of [true, false]) {
+        for (const entry of RIDE_ENTRIES) {
+          const runLabel = `${entry.name}:${pickAll ? 'pick' : 'skip'}`;
+          const ridePage = await ctx.newPage();
+          await ridePage.addInitScript(({ t }) => {
+            try { localStorage.setItem('theme', t); document.documentElement.setAttribute('data-theme', t); localStorage.setItem('welcomed', '1'); } catch (_) {}
+          }, { t: theme });
+          try {
+            await ridePage.goto(BASE_URL + '/train', { waitUntil: 'networkidle', timeout: 30_000 });
+          } catch {
+            await ridePage.goto(BASE_URL + '/train', { waitUntil: 'domcontentloaded', timeout: 30_000 });
+          }
+          await ridePage.waitForTimeout(500);
+          process.stdout.write(`  ride-layout ${runLabel} ${vp.name}px ${theme} …`);
+
+          // Deduplicate per-stop visual issues so the same finding isn't flagged 4× per run
+          const seenVisual = new Set();
+          const flagVisualOnce = (type, detail) => {
+            const key = `${type}::${detail.slice(0, 100)}`;
+            if (seenVisual.has(key)) return;
+            seenVisual.add(key);
+            flag('/train', vp.name, theme, type, `[${runLabel}] ${detail}`);
+          };
+
+          try {
+            await entry.start(ridePage);
+            await ridePage.waitForTimeout(800);
+
+            // Ride must have started (lobby hidden)
+            const rideStarted = await ridePage.$('#train-ride:not([hidden])');
+            if (!rideStarted) {
+              flag('/train', vp.name, theme, 'RIDE_LAYOUT', `${runLabel}: #train-ride not visible after boarding`);
+            }
+
+            // Per-stop visual checks at stop 1
+            for (const issue of await rideStopAudit(ridePage)) flagVisualOnce(issue.type, `@stop1 ${issue.detail}`);
+
+            // Opening question must be present and non-empty
+            const openQText = await ridePage.evaluate(() => {
+              const el = document.getElementById('ride-opening');
+              if (!el || el.hidden) return null;
+              return (el.textContent || '').trim() || null;
+            });
+            if (!openQText) flag('/train', vp.name, theme, 'RIDE_LAYOUT', `${runLabel}: #ride-opening missing or empty after boarding`);
+
+            // Auto-ride to ending
+            let atEnd = false;
+            let stopCount = 1;
+            for (let step = 0; step < 20; step++) {
+              if (await ridePage.$('#ride-ending:not([hidden])')) { atEnd = true; break; }
+              if (pickAll) {
+                const pu_story = await ridePage.$('.pickup-btn-new:not(.picked)');
+                if (pu_story) { await pu_story.click(); await ridePage.waitForTimeout(300); continue; }
+                const pu_journey = await ridePage.$('.j-pickup:not([data-picked])');
+                if (pu_journey) { await pu_journey.click(); await ridePage.waitForTimeout(300); continue; }
+              }
+              const rc = await ridePage.$('.rc-card');
+              if (rc) {
+                await rc.click();
+                await ridePage.waitForTimeout(600);
+                stopCount++;
+                for (const issue of await rideStopAudit(ridePage)) flagVisualOnce(issue.type, `@stop${stopCount} ${issue.detail}`);
+                continue;
+              }
+              const ro = await ridePage.$('.btn-ride-on');
+              if (ro) {
+                await ro.click();
+                await ridePage.waitForTimeout(600);
+                stopCount++;
+                for (const issue of await rideStopAudit(ridePage)) flagVisualOnce(issue.type, `@stop${stopCount} ${issue.detail}`);
+                continue;
+              }
+              break;
+            }
+
+            if (!atEnd) {
+              flag('/train', vp.name, theme, 'RIDE_LAYOUT', `${runLabel}: could not reach #ride-ending (auto-ride exhausted after ${stopCount} stops)`);
+            } else {
+              // Per-stop visual checks at ending
+              for (const issue of await rideStopAudit(ridePage)) flagVisualOnce(issue.type, `@ending ${issue.detail}`);
+
+              // Final question: must be in #ride-combine-section, non-empty, not duplicated in journey-q-card
+              const finalQResult = await ridePage.evaluate(() => {
+                const combineEl = document.getElementById('ride-combine-section');
+                if (!combineEl || combineEl.hidden) return { missing: true };
+                const qEl = combineEl.querySelector('.combine-final-q');
+                if (!qEl || !(qEl.textContent || '').trim()) return { empty: true };
+                const jqEl = document.getElementById('journey-q-card');
+                if (jqEl && !jqEl.hidden && (jqEl.textContent || '').trim()) {
+                  const jqText = (jqEl.querySelector('.jq-card-q')?.textContent || '').trim();
+                  const combineText = qEl.textContent.trim();
+                  if (jqText && combineText && jqText === combineText) return { duplicate: true, text: combineText.slice(0, 60) };
+                }
+                return { ok: true };
+              });
+              if (finalQResult.missing)    flag('/train', vp.name, theme, 'RIDE_LAYOUT', `${runLabel}: #ride-combine-section not visible at ending (final Q missing)`);
+              else if (finalQResult.empty) flag('/train', vp.name, theme, 'RIDE_LAYOUT', `${runLabel}: final question is empty`);
+              else if (finalQResult.duplicate) flag('/train', vp.name, theme, 'RIDE_LAYOUT', `${runLabel}: final question appears twice (journey-q-card + combine-section): "${finalQResult.text}"`);
+
+              // Tool embed frame must be present
+              const embed = await ridePage.$('#ride-ending .ride-embed-frame');
+              if (!embed) flag('/train', vp.name, theme, 'RIDE_LAYOUT', `${runLabel}: .ride-embed-frame not found inside #ride-ending`);
+            }
+          } catch (e) {
+            flag('/train', vp.name, theme, 'RIDE_LAYOUT', `${runLabel}: error — ${e.message.slice(0, 120)}`);
+          }
+
+          await ridePage.close();
+          process.stdout.write(' ✓\n');
         }
-        await ridePage.waitForTimeout(500);
-        process.stdout.write(`  ride-layout ${entry.name} ${vp.name}px ${theme} …`);
-
-        try {
-          await entry.start(ridePage);
-          await ridePage.waitForTimeout(800);
-
-          // Ride must have started (lobby hidden)
-          const rideStarted = await ridePage.$('#train-ride:not([hidden])');
-          if (!rideStarted) {
-            flag('/train', vp.name, theme, 'RIDE_LAYOUT',
-              `${entry.name}: #train-ride not visible after boarding`);
-          }
-
-          // Opening question (only checked when we boarded a known story-with-question)
-          if (entry.checkOpeningQ) {
-            const openQ = await ridePage.$('#ride-opening:not([hidden])');
-            if (!openQ) {
-              flag('/train', vp.name, theme, 'RIDE_LAYOUT',
-                `${entry.name}: #ride-opening not visible after boarding`);
-            }
-          }
-
-          // Auto-ride to ending
-          // Story mode: pickup-btn-new uses class "picked" (not data-picked)
-          // Journey mode: j-pickup uses data-picked attribute
-          let atEnd = false;
-          for (let step = 0; step < 15; step++) {
-            if (await ridePage.$('#ride-ending:not([hidden])')) { atEnd = true; break; }
-            const pu_story = await ridePage.$('.pickup-btn-new:not(.picked)');
-            if (pu_story) { await pu_story.click(); await ridePage.waitForTimeout(300); continue; }
-            const pu_journey = await ridePage.$('.j-pickup:not([data-picked])');
-            if (pu_journey) { await pu_journey.click(); await ridePage.waitForTimeout(300); continue; }
-            const rc = await ridePage.$('.rc-card');
-            if (rc) { await rc.click(); await ridePage.waitForTimeout(600); continue; }
-            const ro = await ridePage.$('.btn-ride-on');
-            if (ro) { await ro.click(); await ridePage.waitForTimeout(600); continue; }
-            break;
-          }
-
-          if (!atEnd) {
-            flag('/train', vp.name, theme, 'RIDE_LAYOUT',
-              `${entry.name}: could not reach #ride-ending (auto-ride exhausted)`);
-          } else {
-            const finalQ = await ridePage.$('#ride-combine-section:not([hidden])');
-            if (!finalQ) {
-              flag('/train', vp.name, theme, 'RIDE_LAYOUT',
-                `${entry.name}: #ride-combine-section not visible at ending`);
-            }
-            const embed = await ridePage.$('#ride-ending .ride-embed-frame');
-            if (!embed) {
-              flag('/train', vp.name, theme, 'RIDE_LAYOUT',
-                `${entry.name}: .ride-embed-frame not found inside #ride-ending`);
-            }
-          }
-        } catch (e) {
-          flag('/train', vp.name, theme, 'RIDE_LAYOUT',
-            `${entry.name}: error — ${e.message.slice(0, 120)}`);
-        }
-
-        await ridePage.close();
-        process.stdout.write(' ✓\n');
       }
     }
 

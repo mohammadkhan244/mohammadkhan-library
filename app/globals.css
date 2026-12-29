@@ -375,13 +375,21 @@ footer.band{font-size:var(--fs-body)}
 .rd-seg.rd-future .rd-name{opacity:.55}
 .rd-track{flex:0 0 40px;height:2px;background:var(--accent);align-self:flex-start;margin-top:4px}
 .rd-track.rd-future{background:var(--border)}
+@media(max-width:480px){.rd-seg{width:48px}.rd-track{flex-basis:26px}}
 
 /* ride 2-col layout */
 .ride-layout{display:grid;grid-template-columns:1fr 272px;gap:28px;align-items:start}
 .ride-main{display:flex;flex-direction:column;gap:0;min-width:0}
 
 /* stop card — always dark */
-.stop-card{background:#161b28;border:1px solid #2a3050;border-radius:12px;padding:clamp(18px,3vw,28px)}
+.stop-card{background:#111314;border:1px solid #40456a;border-radius:12px;padding:clamp(18px,3vw,28px)}
+/* text overrides: stop-card has fixed dark bg so all fd-journey colours must be light */
+.stop-card .fd-journey-stop-plain,.stop-card .fd-journey-stop-h,.stop-card .fd-journey-qfy{color:#f5ecc2}
+.stop-card .fd-journey-stop-text,.stop-card .fd-journey-before,.stop-card .fd-journey-after,.stop-card .fd-journey-more-label,.stop-card .fd-journey-stop-where-label{color:#b6bfc1}
+.stop-card .fd-journey-piece-title{color:#f5ecc2}
+.stop-card .fd-journey-piece-title:hover{color:#b5b1d8}
+.stop-card .fd-journey-piece-read,.stop-card .fd-journey-stop-plain a{color:#b5b1d8}
+.stop-card .btn-sec{border-color:rgba(245,236,194,.22);background:transparent;color:#f5ecc2}
 .stop-card-hd{display:flex;justify-content:space-between;align-items:baseline;gap:12px;margin-bottom:14px;flex-wrap:wrap}
 .stop-town{font:500 var(--fs-label) 'Libre Franklin',system-ui,sans-serif;letter-spacing:.06em;text-transform:uppercase;color:#9e9acb}
 .stop-card-meta{font:var(--fs-label) 'Libre Franklin',system-ui,sans-serif;color:#b6bfc1;letter-spacing:.03em;white-space:nowrap}
@@ -1101,7 +1109,7 @@ body:has([data-nook]){background:#0d1829}
 .journey-mode .j-cur-stop-name{display:block}
 /* ── Journey departure tickets ── */
 .journey-mode .next-departures{flex-direction:column;border:none;border-radius:0;overflow:visible}
-.j-dep-other{margin-top:12px}
+.j-dep-other{margin-top:24px}
 .j-dep-ticket{all:unset;display:block;width:100%;box-sizing:border-box;padding:14px 16px;border:1px solid var(--border);border-top:0;background:var(--bg);cursor:pointer;text-align:left}
 .j-dep-ticket:first-child{border-top:1px solid var(--border);border-radius:8px 8px 0 0}
 .j-dep-ticket:last-child{border-radius:0 0 8px 8px}
@@ -1517,7 +1525,7 @@ body:has([data-nook]){background:#0d1829}
 .stop-card-new{display:flex;border-radius:10px;overflow:hidden;background:var(--bg);border:1px solid var(--border)}
 .stop-spine{width:5px;background:var(--spine);flex-shrink:0}
 .stop-body{padding:18px 20px;flex:1;min-width:0}
-.stop-meta-new{display:block;font:var(--fs-label)/1 'Libre Franklin',system-ui,sans-serif;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px}
+.stop-meta-new{display:block;font:var(--fs-small)/1 'Libre Franklin',system-ui,sans-serif;color:var(--muted);letter-spacing:.06em;text-transform:uppercase;margin-bottom:8px}
 .stop-title-new{font:400 var(--fs-h3)/1.3 'Gilda Display',Georgia,serif;color:var(--text);margin:0 0 8px}
 .stop-why-new{font:var(--fs-body)/1.6 'Libre Franklin',system-ui,sans-serif;color:var(--muted);margin:0 0 14px}
 .stop-actions-new{display:flex;gap:10px;align-items:center;flex-wrap:wrap}
@@ -1559,12 +1567,13 @@ body:has([data-nook]){background:#0d1829}
 .discovery-rule{height:3px;background:var(--spine);border-radius:2px;width:100%}
 .discovery-title{font:var(--fs-label)/1 'Libre Franklin',system-ui,sans-serif;color:var(--muted);letter-spacing:.05em;text-transform:uppercase;margin:4px 0 0}
 .discovery-text{font:400 var(--fs-read)/1.4 'Gilda Display',Georgia,serif;color:var(--text);margin:2px 0 0}
-.combine-final-q{font:400 var(--fs-h1)/1.2 'Gilda Display',Georgia,serif;color:var(--text);margin:8px 0 0;text-align:center}
+.combine-final-q{font:400 var(--fs-h2)/1.2 'Gilda Display',Georgia,serif;color:var(--text);margin:8px 0 0;text-align:center}
 
 /* Ride ending */
 .ride-ending-inner{display:flex;flex-direction:column;align-items:center;gap:16px;padding:28px 0 40px;text-align:center}
 .ride-ending-line{font:400 var(--fs-h3)/1.4 'Gilda Display',Georgia,serif;color:var(--text);margin:0}
 .ride-ending-actions{display:flex;gap:12px;flex-wrap:wrap;justify-content:center}
+.ride-conv-link{font:var(--fs-body) 'Libre Franklin',system-ui,sans-serif;color:var(--accent);text-decoration:underline;text-underline-offset:3px;min-height:44px;display:inline-flex;align-items:center}
 .btn-ride-action{display:inline-flex;align-items:center;justify-content:center;min-height:46px;padding:0 22px;background:transparent;color:var(--accent);border:1.5px solid var(--accent);border-radius:6px;font:600 var(--fs-small)/1 'Libre Franklin',system-ui,sans-serif;letter-spacing:.05em;text-transform:uppercase;cursor:pointer;text-decoration:none}
 .btn-ride-action:hover{background:var(--accent);color:var(--bg)}
 .btn-ride-action:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
