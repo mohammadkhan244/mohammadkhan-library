@@ -666,13 +666,15 @@ function renderRoute() {
 
 // ── current stop card ──
 function renderStop() {
-  const el = $('current-stop'); if (!el || !curStory) return;
+  const el = $('current-stop'); if (!el) return;
+  if (mode !== 'journey' && !curStory) return;
 
   // connector above (not for first stop)
   const connEl = $('ride-connector');
   if (connEl) {
-    if (mode !== 'journey' && route.length > 1) {
-      const why = lastConnWhy;
+    const showConn = (mode !== 'journey' && route.length > 1) || (mode === 'journey' && jStep > 0);
+    if (showConn) {
+      const why = mode === 'journey' ? '' : lastConnWhy;
       const whyLine = why ? `<p class="rc-why-line">${esc(why)}</p>` : '';
       connEl.innerHTML = `<div class="ride-connector-inner">
         <svg width="2" height="72" viewBox="0 0 2 72" fill="none" aria-hidden="true" class="rc-track-svg">
@@ -688,7 +690,7 @@ function renderStop() {
     }
   }
 
-  if (mode === 'journey') return; // journey mode renders its own stop
+  if (mode === 'journey') { renderJourneyStop(); return; }
 
   const s = curStory;
   const inCarriage = carriage.some(c => c.id === s.id);
@@ -724,9 +726,10 @@ function renderStop() {
 // ── opening question ──
 function renderOpening() {
   const el = $('ride-opening');
-  if (!el || mode === 'journey') { if (el) el.hidden = true; return; }
-  if (!firstStoryQ) { el.hidden = true; return; }
-  const qHtml = esc(firstStoryQ).replace(/\?$/, '<span class="ride-q-signal">?</span>');
+  if (!el) return;
+  const q = mode === 'journey' ? curJourney?.question : firstStoryQ;
+  if (!q) { el.hidden = true; return; }
+  const qHtml = esc(q).replace(/\?$/, '<span class="ride-q-signal">?</span>');
   el.innerHTML = `<p class="ride-q-text">${qHtml}</p>`;
   el.hidden = false;
 }
@@ -736,6 +739,7 @@ function renderRideChoices() {
   const el = $('ride-choices');
   if (!el || mode === 'journey') {
     if (el) el.hidden = true;
+    if (mode === 'journey') renderJourneyNextDep();
     return;
   }
   // clear journey-mode elements that occupy same DOM area
@@ -800,11 +804,12 @@ function renderRideChoices() {
   });
 }
 
-// ── inline combine section (story mode) ──
+// ── inline combine section ──
 function renderCombineSection() {
   const el = $('ride-combine-section');
   if (!el) return;
-  if (mode === 'journey' || carriage.length < 2) { el.hidden = true; return; }
+  const pieces = mode === 'journey' ? jCarriage : carriage;
+  if (pieces.length < 2) { el.hidden = true; return; }
 
   const mergeSvg = `<svg class="merge-svg" width="40" height="52" viewBox="0 0 40 52" fill="none" aria-hidden="true">
     <line x1="10" y1="0" x2="20" y2="47" class="merge-track-line" stroke-dasharray="4 6"/>
@@ -812,26 +817,34 @@ function renderCombineSection() {
     <circle cx="20" cy="50" r="2.5" class="merge-track-dot"/>
   </svg>`;
 
-  // discovery row
-  const discPieces = carriage.filter(s => s.discovery);
-  const discoveryHtml = discPieces.length >= 2
-    ? `<div class="discovery-row">${discPieces.map(s => `<div class="discovery-col" style="--spine:${spineColor(s.f)}">
-        <div class="discovery-rule" aria-hidden="true"></div>
-        <span class="discovery-title">${esc(s.t)}</span>
-        <p class="discovery-text">${esc(s.discovery)}</p>
-      </div>`).join('')}</div>`
-    : '';
+  // discovery row (story mode only — journey pieces don't carry discovery text)
+  let discoveryHtml = '';
+  if (mode !== 'journey') {
+    const discPieces = carriage.filter(s => s.discovery);
+    discoveryHtml = discPieces.length >= 2
+      ? `<div class="discovery-row">${discPieces.map(s => `<div class="discovery-col" style="--spine:${spineColor(s.f)}">
+          <div class="discovery-rule" aria-hidden="true"></div>
+          <span class="discovery-title">${esc(s.t)}</span>
+          <p class="discovery-text">${esc(s.discovery)}</p>
+        </div>`).join('')}</div>`
+      : '';
+  }
 
   // final question
-  const last = carriage[carriage.length - 1];
-  let q = last.nextQuestion || '';
-  if (!q) {
-    for (const t of (last.thread || [])) { if (threadQuestions[t]) { q = threadQuestions[t]; break; } }
-  }
-  if (!q && carriage.length >= 2) {
-    const ta = carriage[0].towns[0], tb = last.towns[0];
-    const qs = questions[questionKey(ta, tb)] || questions[questionKey(tb, ta)] || [];
-    if (qs.length) q = pickRandom(qs);
+  let q = '';
+  if (mode === 'journey') {
+    q = curJourney?.questionForYou || '';
+  } else {
+    const last = carriage[carriage.length - 1];
+    q = last.nextQuestion || '';
+    if (!q) {
+      for (const t of (last.thread || [])) { if (threadQuestions[t]) { q = threadQuestions[t]; break; } }
+    }
+    if (!q && carriage.length >= 2) {
+      const ta = carriage[0].towns[0], tb = last.towns[0];
+      const qs = questions[questionKey(ta, tb)] || questions[questionKey(tb, ta)] || [];
+      if (qs.length) q = pickRandom(qs);
+    }
   }
   const qHtml = q
     ? `<p class="combine-final-q">${esc(q).replace(/\?$/, '<span class="q-signal">?</span>')}</p>`
@@ -849,7 +862,9 @@ function renderCombineSection() {
 function renderEnding() {
   const el = $('ride-ending');
   if (!el) return;
-  if (mode === 'journey' || carriage.length < 2) { el.hidden = true; return; }
+  if (mode === 'journey' ? jStep !== 3 : carriage.length < 2) { el.hidden = true; return; }
+
+  const anotherLabel = mode === 'journey' ? 'Ride another line' : 'Another question';
 
   el.innerHTML = `<div class="ride-ending-inner">
     <p class="ride-ending-line">Try it on one you heard this week.</p>
@@ -864,7 +879,7 @@ function renderEnding() {
     </div>
     <div class="ride-ending-actions">
       <button class="btn-ride-action" id="copy-ride-end">Copy link to ride</button>
-      <button class="btn-ride-action" id="another-q-btn">Another question</button>
+      <button class="btn-ride-action" id="another-q-btn">${anotherLabel}</button>
     </div>
   </div>`;
   el.hidden = false;
@@ -880,10 +895,19 @@ function renderEnding() {
   if (copyBtn) copyBtn.onclick = async () => doCopy(location.origin + encodeState(), copyBtn);
 
   const anotherBtn = $('another-q-btn');
-  if (anotherBtn) anotherBtn.onclick = () => {
-    const pool = storiesInTown(curTown).filter(s => s.id !== curStory?.id);
-    board_(pickRandom(pool.length ? pool : storiesInTown(curTown)));
-  };
+  if (anotherBtn) {
+    if (mode === 'journey') {
+      anotherBtn.onclick = () => {
+        const others = journeys.filter(jj => jj.slug !== curJourney?.slug);
+        if (others.length) boardJourney(pickRandom(others));
+      };
+    } else {
+      anotherBtn.onclick = () => {
+        const pool = storiesInTown(curTown).filter(s => s.id !== curStory?.id);
+        board_(pickRandom(pool.length ? pool : storiesInTown(curTown)));
+      };
+    }
+  }
 }
 
 // ── out the window — stories in adjacent towns ──
@@ -1040,13 +1064,11 @@ function updateCarriagePanel() {
 
 // ── render all ride components ──
 function renderAll() {
-  if (mode === 'journey') { renderJourneyAll(); return; }
-  renderRoute();
+  if (mode === 'journey') renderJourneyRoute(); else renderRoute();
   renderOpening();
   renderStop();
-  // hide journey-mode question card in story mode
-  const jqEl = $('journey-q-card');
-  if (jqEl) jqEl.innerHTML = '';
+  if (mode === 'journey') renderJourneyQuestionCard();
+  else { const jqEl = $('journey-q-card'); if (jqEl) jqEl.innerHTML = ''; }
   renderRideChoices();
   renderCombineSection();
   renderEnding();
@@ -1323,12 +1345,7 @@ function boardJourney(j, keepCarriage) {
 }
 
 function renderJourneyAll() {
-  renderJourneyRoute();
-  renderJourneyStop();
-  renderJourneyQuestionCard();
-  renderJourneyNextDep();
-  updateJourneyCarriagePanel();
-  updateJourneyCarriageBar();
+  renderAll();
 }
 
 // ── Journey route strip ──
@@ -1447,8 +1464,6 @@ function renderJourneyStop() {
 
   if (jStep === 0) {
     html = '<div class="stop-card">'
-      + '<div class="stop-card-hd"><span class="stop-town">A question worth asking</span></div>'
-      + '<h2 class="stop-title">' + esc(j.question) + '</h2>'
       + '<p class="stop-desc">' + esc(j.before) + '</p>'
       + '</div>';
   } else if (jStep === 1) {
@@ -1554,7 +1569,7 @@ function renderJourneyNextDep() {
   el.innerHTML =
     '<button class="btn-ride-on">' + esc(trainCopy.rideOn || 'Ride on →') + '</button>'
     + (changeJs.length
-      ? '<div class="j-dep-other">' + changeJs.map(cj =>
+      ? '<div class="j-dep-other"><p class="section-label">Or change trains</p>' + changeJs.map(cj =>
           '<button class="j-dep-ticket" data-slug="' + esc(cj.slug) + '">'
           + '<span class="j-dep-label">' + esc(ctLabel) + '</span>'
           + '<span class="j-dep-q">' + esc(cj.question) + '</span>'
@@ -1589,6 +1604,7 @@ function toggleJCarriage(piece) {
   }
   try { sessionStorage.setItem('nook-carriage', JSON.stringify(jCarriage.map(p => ({id: p.url, t: p.title, url: p.url})))); } catch(e) {}
   renderJourneyStop();
+  renderCombineSection();
   updateJourneyCarriagePanel();
   updateJourneyCarriageBar();
 }

@@ -327,7 +327,7 @@ async function checkPage(page, route, viewport, theme, screenshotName) {
   // ── 12. TEXT_TOO_SMALL: computed font-size < 13px (minus listed exceptions) ──
   const smallText = await page.evaluate(() => {
     const isExcept = el =>
-      el.closest('.depart-board') || el.closest('.depart-timetable') ||
+      el.matches('.flap-ch') || el.closest('.flap-ch') ||
       el.matches('.nook-spine-title') || el.closest('.nook-spine-title');
     const results = [];
     for (const el of document.querySelectorAll('*')) {
@@ -359,21 +359,24 @@ async function checkPage(page, route, viewport, theme, screenshotName) {
       `${t.fs}px <${t.tag} class="${t.cls}"> "${t.text}"`);
   }
 
-  // ── 13. SENTENCE_TOO_SMALL: p/li of 8+ words under 16px ──────────────────
+  // ── 13. SENTENCE_TOO_SMALL: any element with 8+ words of its own text under 16px ──
   const smallSentences = await page.evaluate(() => {
     const isExcept = el =>
       el.closest('.depart-board') || el.closest('.depart-timetable') ||
-      el.closest('.carriage-panel') || el.closest('[aria-hidden="true"]') ||
-      el.closest('svg');
+      el.closest('[aria-hidden="true"]') || el.closest('svg');
     const results = [];
-    for (const el of document.querySelectorAll('p, li, blockquote')) {
+    for (const el of document.querySelectorAll('*')) {
       if (isExcept(el)) continue;
       const cs = getComputedStyle(el);
       if (cs.display === 'none' || cs.visibility === 'hidden') continue;
       const r = el.getBoundingClientRect();
       if (r.width === 0 && r.height === 0) continue;
-      const text = (el.textContent || '').trim();
-      const words = text.split(/\s+/).filter(Boolean).length;
+      const directText = Array.from(el.childNodes)
+        .filter(n => n.nodeType === 3)
+        .map(n => n.textContent || '')
+        .join(' ')
+        .trim();
+      const words = directText.split(/\s+/).filter(Boolean).length;
       if (words < 8) continue;
       const fs = parseFloat(cs.fontSize);
       if (fs < 16) {
@@ -382,7 +385,7 @@ async function checkPage(page, route, viewport, theme, screenshotName) {
           cls: (el.className + '').trim().slice(0, 50),
           fs: Math.round(fs * 10) / 10,
           words,
-          text: text.slice(0, 80),
+          text: directText.slice(0, 80),
         });
       }
     }
@@ -425,7 +428,6 @@ async function checkPage(page, route, viewport, theme, screenshotName) {
       return parseRgb(getComputedStyle(document.body).backgroundColor);
     }
     const isExcept = el =>
-      el.closest('.depart-board') || el.closest('.depart-timetable') ||
       el.matches('.nook-spine-title') || el.closest('.nook-spine-title') ||
       el.closest('[aria-hidden="true"]') || el.closest('.sr-only') ||
       el.closest('svg');
@@ -469,23 +471,32 @@ async function checkPage(page, route, viewport, theme, screenshotName) {
 
   // ── 15. MULTIPLE_PRIMARY: more than one filled button in viewport ──────────
   const primaryBtns = await page.evaluate(() => {
-    const FILLED_SELS = ['.btn-primary', '.btn-ride-on', '.fd-btn-primary', '.ni-enter-btn'];
+    const parseRgb = c => {
+      if (!c || c === 'transparent') return null;
+      const m = c.match(/rgba?\((\d+),\s*(\d+),\s*(\d+)(?:,\s*([\d.]+))?\)/);
+      if (!m) return null;
+      if (+(m[4] ?? 1) < 0.1) return null;
+      return { r: +m[1], g: +m[2], b: +m[3] };
+    };
+    const eqBg = (a, b) => a && b && a.r === b.r && a.g === b.g && a.b === b.b;
+    const pageBg = parseRgb(getComputedStyle(document.body).backgroundColor);
     const visible = [];
-    for (const sel of FILLED_SELS) {
-      for (const el of document.querySelectorAll(sel)) {
-        if (el.closest('[aria-hidden="true"]') || el.closest('[hidden]')) continue;
-        const cs = getComputedStyle(el);
-        if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') continue;
-        const r = el.getBoundingClientRect();
-        if (r.width > 0 && r.height > 0 && r.top < window.innerHeight && r.bottom > 0) {
-          visible.push({ sel, text: (el.textContent || '').trim().slice(0, 60) });
-        }
-      }
+    for (const el of document.querySelectorAll('button, [role="button"], input[type="submit"], input[type="button"]')) {
+      if (el.closest('[aria-hidden="true"]') || el.closest('[hidden]')) continue;
+      if (el.hasAttribute('aria-pressed') || el.hasAttribute('aria-selected')) continue;
+      const cs = getComputedStyle(el);
+      if (cs.display === 'none' || cs.visibility === 'hidden' || cs.opacity === '0') continue;
+      const r = el.getBoundingClientRect();
+      if (r.width <= 0 || r.height <= 0 || r.top >= window.innerHeight || r.bottom <= 0) continue;
+      const bg = parseRgb(cs.backgroundColor);
+      if (!bg) continue;                // transparent
+      if (eqBg(bg, pageBg)) continue;  // ghost-on-bg style (same as page — visually unfilled)
+      visible.push({ cls: (el.className + '').trim().slice(0, 60), text: (el.textContent || '').trim().slice(0, 60) });
     }
     return visible;
   });
   if (primaryBtns.length > 1) {
-    const summary = primaryBtns.map(b => `"${b.text}"(${b.sel})`).join(', ');
+    const summary = primaryBtns.map(b => `"${b.text}"(${b.cls})`).join(', ');
     flag(route, viewport, theme, 'MULTIPLE_PRIMARY',
       `${primaryBtns.length} filled buttons visible: ${summary}`);
   }
@@ -859,6 +870,117 @@ for (const vp of VIEWPORTS) {
       process.stdout.write(' ✓\n');
     }
 
+    // ── RIDE_LAYOUT: board row, #board-random, custom thought → ride to end ──
+    {
+      // board-row uses a specific story-with-question for a deterministic opening-Q check
+      const RIDE_ENTRIES = [
+        {
+          name: 'board-row',
+          checkOpeningQ: true,
+          start: async p => {
+            const knownId = await p.evaluate(() => {
+              const el = document.getElementById('train-data');
+              if (!el) return null;
+              try { return (JSON.parse(el.textContent).stories || []).find(s => s.question)?.id || null; }
+              catch { return null; }
+            });
+            if (knownId) await p.evaluate(id => window.__train && window.__train.boardStory(id), knownId);
+            else { const r = await p.$('.depart-row'); if (r) await r.click(); }
+          },
+        },
+        {
+          name: 'board-random',
+          checkOpeningQ: false,  // random pick may land on a story with no question
+          start: async p => { const r = await p.$('#board-random'); if (r) await r.click(); },
+        },
+        {
+          name: 'custom-thought',
+          checkOpeningQ: false,
+          start: async p => {
+            const ec = await p.$('#entry-custom');
+            if (ec) { await ec.click(); await p.waitForTimeout(400); }
+            const inp = await p.$('#custom-thought-input');
+            const btn = await p.$('#custom-thought-submit');
+            if (inp && btn) { await inp.fill('a winding story'); await btn.click(); }
+          },
+        },
+      ];
+
+      for (const entry of RIDE_ENTRIES) {
+        const ridePage = await ctx.newPage();
+        await ridePage.addInitScript(({ t }) => {
+          try { localStorage.setItem('theme', t); document.documentElement.setAttribute('data-theme', t); localStorage.setItem('welcomed', '1'); } catch (_) {}
+        }, { t: theme });
+        try {
+          await ridePage.goto(BASE_URL + '/train', { waitUntil: 'networkidle', timeout: 30_000 });
+        } catch {
+          await ridePage.goto(BASE_URL + '/train', { waitUntil: 'domcontentloaded', timeout: 30_000 });
+        }
+        await ridePage.waitForTimeout(500);
+        process.stdout.write(`  ride-layout ${entry.name} ${vp.name}px ${theme} …`);
+
+        try {
+          await entry.start(ridePage);
+          await ridePage.waitForTimeout(800);
+
+          // Ride must have started (lobby hidden)
+          const rideStarted = await ridePage.$('#train-ride:not([hidden])');
+          if (!rideStarted) {
+            flag('/train', vp.name, theme, 'RIDE_LAYOUT',
+              `${entry.name}: #train-ride not visible after boarding`);
+          }
+
+          // Opening question (only checked when we boarded a known story-with-question)
+          if (entry.checkOpeningQ) {
+            const openQ = await ridePage.$('#ride-opening:not([hidden])');
+            if (!openQ) {
+              flag('/train', vp.name, theme, 'RIDE_LAYOUT',
+                `${entry.name}: #ride-opening not visible after boarding`);
+            }
+          }
+
+          // Auto-ride to ending
+          // Story mode: pickup-btn-new uses class "picked" (not data-picked)
+          // Journey mode: j-pickup uses data-picked attribute
+          let atEnd = false;
+          for (let step = 0; step < 15; step++) {
+            if (await ridePage.$('#ride-ending:not([hidden])')) { atEnd = true; break; }
+            const pu_story = await ridePage.$('.pickup-btn-new:not(.picked)');
+            if (pu_story) { await pu_story.click(); await ridePage.waitForTimeout(300); continue; }
+            const pu_journey = await ridePage.$('.j-pickup:not([data-picked])');
+            if (pu_journey) { await pu_journey.click(); await ridePage.waitForTimeout(300); continue; }
+            const rc = await ridePage.$('.rc-card');
+            if (rc) { await rc.click(); await ridePage.waitForTimeout(600); continue; }
+            const ro = await ridePage.$('.btn-ride-on');
+            if (ro) { await ro.click(); await ridePage.waitForTimeout(600); continue; }
+            break;
+          }
+
+          if (!atEnd) {
+            flag('/train', vp.name, theme, 'RIDE_LAYOUT',
+              `${entry.name}: could not reach #ride-ending (auto-ride exhausted)`);
+          } else {
+            const finalQ = await ridePage.$('#ride-combine-section:not([hidden])');
+            if (!finalQ) {
+              flag('/train', vp.name, theme, 'RIDE_LAYOUT',
+                `${entry.name}: #ride-combine-section not visible at ending`);
+            }
+            const embed = await ridePage.$('#ride-ending .ride-embed-frame');
+            if (!embed) {
+              flag('/train', vp.name, theme, 'RIDE_LAYOUT',
+                `${entry.name}: .ride-embed-frame not found inside #ride-ending`);
+            }
+          }
+        } catch (e) {
+          flag('/train', vp.name, theme, 'RIDE_LAYOUT',
+            `${entry.name}: error — ${e.message.slice(0, 120)}`);
+        }
+
+        await ridePage.close();
+        process.stdout.write(' ✓\n');
+      }
+    }
+
     await ctx.close();
   }
 }
@@ -1000,7 +1122,7 @@ const lines = [
 if (findings.length === 0) {
   lines.push('All checks passed. ✓');
 } else {
-  const ORDER = ['OVERFLOW', 'MULTIPLE_PRIMARY', 'LOW_CONTRAST', 'TEXT_TOO_SMALL', 'SENTENCE_TOO_SMALL', 'TAP_TARGET', 'TAB_OVERLAP', 'QUOTE_MISSING', 'QUOTE_BEHIND_TAB', 'PILL_MISSING', 'PILL_MISPOSITIONED', 'CHILD_OVERFLOW', 'SHEET_BTN_BEHIND_TAB', 'READER_BTN_OVERFLOW', 'READER_SHEET_OVERFLOW', 'READER_NOT_OPENED', 'STOP_OW_GAP', 'CURATED_KIND_MISSING', 'CURATED_WHY_MISSING', 'CURATED_WHY_CLIPPED', 'TRAIN_END_Q_EMPTY', 'TRAIN_DATA_MISSING', 'TRAIN_DATA_PARSE', 'WELCOME_TOP_CLIPPED', 'WELCOME_UNREACHABLE_END', 'WELCOME_START_MISSING', 'WELCOME_START_UNREACHABLE', 'WELCOME_SUB_MISSING', 'WELCOME_SUB_PANEL', 'WELCOME_SUB_FIELD_MISSING', 'WELCOME_SUB_FIELD_INVISIBLE', 'WELCOME_NO_CHILD', 'WELCOME_NO_INNER', 'WELCOME_NO_LAST', 'CLIPPED_TEXT', 'IMG_NO_ALT', 'NO_STEP_LABELS', 'CONSOLE_ERROR'];
+  const ORDER = ['OVERFLOW', 'MULTIPLE_PRIMARY', 'LOW_CONTRAST', 'TEXT_TOO_SMALL', 'SENTENCE_TOO_SMALL', 'TAP_TARGET', 'TAB_OVERLAP', 'QUOTE_MISSING', 'QUOTE_BEHIND_TAB', 'PILL_MISSING', 'PILL_MISPOSITIONED', 'CHILD_OVERFLOW', 'SHEET_BTN_BEHIND_TAB', 'READER_BTN_OVERFLOW', 'READER_SHEET_OVERFLOW', 'READER_NOT_OPENED', 'STOP_OW_GAP', 'CURATED_KIND_MISSING', 'CURATED_WHY_MISSING', 'CURATED_WHY_CLIPPED', 'TRAIN_END_Q_EMPTY', 'TRAIN_DATA_MISSING', 'TRAIN_DATA_PARSE', 'RIDE_LAYOUT', 'WELCOME_TOP_CLIPPED', 'WELCOME_UNREACHABLE_END', 'WELCOME_START_MISSING', 'WELCOME_START_UNREACHABLE', 'WELCOME_SUB_MISSING', 'WELCOME_SUB_PANEL', 'WELCOME_SUB_FIELD_MISSING', 'WELCOME_SUB_FIELD_INVISIBLE', 'WELCOME_NO_CHILD', 'WELCOME_NO_INNER', 'WELCOME_NO_LAST', 'CLIPPED_TEXT', 'IMG_NO_ALT', 'NO_STEP_LABELS', 'CONSOLE_ERROR'];
   const byType = {};
   for (const f of findings) (byType[f.type] = byType[f.type] ?? []).push(f);
 
