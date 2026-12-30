@@ -1107,9 +1107,9 @@ for (const vp of VIEWPORTS) {
             for (let step = 0; step < 20; step++) {
               if (await ridePage.$('#ride-ending:not([hidden])')) { atEnd = true; break; }
               if (pickAll) {
-                const pu_story = await ridePage.$('.pickup-btn-new:not(.picked)');
+                const pu_story = await ridePage.$('.piece-pickup:not(.picked), .pickup-btn-new:not(.picked)');
                 if (pu_story) { await pu_story.click(); await ridePage.waitForTimeout(300); continue; }
-                const pu_journey = await ridePage.$('.j-pickup:not([data-picked])');
+                const pu_journey = await ridePage.$('.j-pickup:not(.picked)');
                 if (pu_journey) { await pu_journey.click(); await ridePage.waitForTimeout(300); continue; }
               }
               const rc = await ridePage.$('.rc-card');
@@ -1311,6 +1311,274 @@ for (const wvp of WELCOME_CHECK_VPS) {
   }
 }
 
+// ── RIDE_FITS, NOTHING_CUT, RIDE_TAP, QUESTION_STANDS_ALONE ─────────────────
+// Every stop fits in one screen, no text cutting inside ride containers,
+// all ride tap targets ≥44px tall, questions don't open with a bare referential.
+{
+  const RF_VPS = [
+    { name: '390x844',  width: 390,  height: 844  },
+    { name: '1280x700', width: 1280, height: 700  },
+  ];
+
+  async function checkStopFits(page, vpName, theme, rideLabel, stopLabel, seenCuts) {
+    // 1. No vertical scrolling needed
+    const { scrollH, innerH } = await page.evaluate(() =>
+      ({ scrollH: document.scrollHeight, innerH: window.innerHeight })
+    );
+    if (scrollH > innerH) {
+      flag('/train', vpName, theme, 'RIDE_FITS',
+        `${rideLabel} @${stopLabel}: scrollHeight ${scrollH} > innerHeight ${innerH} (+${scrollH - innerH}px)`);
+    }
+
+    // 2. Old .stop-card markup absent
+    const hasStopCard = await page.evaluate(() => !!document.querySelector('.stop-card'));
+    if (hasStopCard) {
+      flag('/train', vpName, theme, 'RIDE_FITS',
+        `${rideLabel} @${stopLabel}: old .stop-card present`);
+    }
+
+    // 3. Ride button fully visible above tab bar (without scrolling)
+    const btnCheck = await page.evaluate(() => {
+      const el = document.querySelector('.btn-ride-on, .btn-ride-q, #btn-ride-q');
+      if (!el) return { missing: true };
+      const r  = el.getBoundingClientRect();
+      const tb = document.querySelector('.train-tabs, .fd-tabs');
+      const tabVisible = tb && getComputedStyle(tb).display !== 'none';
+      const tabTop = tabVisible ? tb.getBoundingClientRect().top : window.innerHeight;
+      return {
+        top: Math.round(r.top), bottom: Math.round(r.bottom),
+        tabTop: Math.round(tabTop),
+        ok: r.top >= 0 && r.bottom <= tabTop + 2,
+      };
+    });
+    if (btnCheck.missing) {
+      flag('/train', vpName, theme, 'RIDE_FITS',
+        `${rideLabel} @${stopLabel}: no ride button (.btn-ride-on / .btn-ride-q) found`);
+    } else if (!btnCheck.ok) {
+      flag('/train', vpName, theme, 'RIDE_FITS',
+        `${rideLabel} @${stopLabel}: ride button not fully visible above tab bar (bottom=${btnCheck.bottom}px tabTop=${btnCheck.tabTop}px)`);
+    }
+
+    // NOTHING_CUT: no text-overflow:ellipsis, -webkit-line-clamp, or code-added '…'
+    // in #train-ride, #ct-panel, #cp-sheet (panels forced visible for computed style)
+    const cuts = await page.evaluate(() => {
+      const results = [];
+      const toRestore = [];
+      for (const contSel of ['#train-ride', '#ct-panel', '#cp-sheet']) {
+        const cont = document.querySelector(contSel);
+        if (!cont) continue;
+        if (contSel === '#cp-sheet') {
+          const ov = document.getElementById('cp-overlay');
+          if (ov && ov.hidden) { ov.hidden = false; toRestore.push(ov); }
+        }
+        if (cont.hidden) { cont.hidden = false; toRestore.push(cont); }
+        for (const el of cont.querySelectorAll('*')) {
+          const cs = getComputedStyle(el);
+          if (cs.textOverflow === 'ellipsis') {
+            results.push({ kind: 'text-overflow:ellipsis', contSel, tag: el.tagName, cls: (el.className+'').trim().slice(0,40), txt: (el.textContent||'').trim().slice(0,60) });
+          }
+          const clamp = cs.webkitLineClamp;
+          if (clamp && clamp !== 'none' && parseInt(clamp) > 0) {
+            results.push({ kind: `-webkit-line-clamp:${clamp}`, contSel, tag: el.tagName, cls: (el.className+'').trim().slice(0,40), txt: (el.textContent||'').trim().slice(0,60) });
+          }
+          const direct = Array.from(el.childNodes).filter(n => n.nodeType === 3).map(n => n.textContent||'').join('');
+          if (direct.includes('…')) {
+            results.push({ kind: 'code:… in text', contSel, tag: el.tagName, cls: (el.className+'').trim().slice(0,40), txt: direct.trim().slice(0,60) });
+          }
+        }
+        for (const el of toRestore) el.hidden = true;
+        toRestore.length = 0;
+      }
+      return results.slice(0, 40);
+    });
+    for (const c of cuts) {
+      const key = `${c.kind}|${c.contSel}|${c.cls}`;
+      if (seenCuts.has(key)) continue;
+      seenCuts.add(key);
+      flag('/train', vpName, theme, 'NOTHING_CUT',
+        `${rideLabel}: ${c.kind} in ${c.contSel} <${c.tag} class="${c.cls}">${c.txt ? ' "' + c.txt + '"' : ''}`);
+    }
+
+    // RIDE_TAP: buttons, links, summaries inside #train-ride ≥44px tall
+    const smallBtns = await page.evaluate(() => {
+      const results = [];
+      for (const el of document.querySelectorAll('#train-ride button, #train-ride a[href], #train-ride summary')) {
+        if (el.closest('[aria-hidden="true"]')) continue;
+        const cs = getComputedStyle(el);
+        if (cs.display === 'none' || cs.visibility === 'hidden') continue;
+        const r = el.getBoundingClientRect();
+        if (r.width === 0 && r.height === 0) continue;
+        if (r.height >= 44) continue;
+        const afterContent = getComputedStyle(el, '::after').content;
+        if (afterContent && afterContent !== 'none') continue;
+        results.push({ tag: el.tagName, h: Math.round(r.height), cls: (el.className+'').trim().slice(0,40), lbl: (el.getAttribute('aria-label') || el.textContent || '').trim().slice(0,60) });
+      }
+      return results.slice(0, 10);
+    });
+    for (const t of smallBtns) {
+      flag('/train', vpName, theme, 'RIDE_TAP',
+        `${rideLabel} @${stopLabel}: <${t.tag} class="${t.cls}"> "${t.lbl}" ${t.h}px (need 44)`);
+    }
+
+    // QUESTION_STANDS_ALONE (report only): question starts with a bare referential pronoun
+    const qTexts = await page.evaluate(() => {
+      const texts = [];
+      for (const sel of ['.jq-card-q', '.ending-q', '.qr-question', '.ride-q-text', '.combine-final-q']) {
+        for (const el of document.querySelectorAll(sel)) {
+          const t = (el.textContent||'').trim();
+          if (t) texts.push(t);
+        }
+      }
+      return texts;
+    });
+    const bareRef = /^(It|This|That|They|These|Those|He|She|Its|Their|Them)\b/;
+    for (const q of qTexts) {
+      if (bareRef.test(q)) {
+        flag('/train', vpName, theme, 'QUESTION_STANDS_ALONE',
+          `${rideLabel} @${stopLabel}: "${q.slice(0, 100)}"`);
+      }
+    }
+  }
+
+  for (const rfvp of RF_VPS) {
+    for (const rfTheme of THEMES) {
+      const ctx = await browser.newContext({
+        viewport: { width: rfvp.width, height: rfvp.height },
+        deviceScaleFactor: 2,
+      });
+
+      // Collect journey slugs from train page
+      const slugPage = await ctx.newPage();
+      await slugPage.addInitScript(({ t }) => {
+        try { localStorage.setItem('theme', t); localStorage.setItem('welcomed', '1'); } catch(_) {}
+      }, { t: rfTheme });
+      try {
+        await slugPage.goto(BASE_URL + '/train', { waitUntil: 'networkidle', timeout: 45_000 });
+      } catch {
+        await slugPage.goto(BASE_URL + '/train', { waitUntil: 'domcontentloaded', timeout: 45_000 });
+      }
+      await slugPage.waitForTimeout(800);
+      const jSlugs = await slugPage.evaluate(() => {
+        try { return JSON.parse(document.getElementById('train-data').textContent).journeys.map(j => j.slug); }
+        catch { return []; }
+      });
+      await slugPage.close();
+
+      const tasks = [
+        ...jSlugs.map(slug => ({ kind: 'journey', slug })),
+        ...Array.from({ length: 10 }, (_, i) => ({ kind: 'random', idx: i })),
+      ];
+
+      for (const task of tasks) {
+        const rideLabel = task.kind === 'journey' ? `j=${task.slug}` : `random#${task.idx + 1}`;
+        const ridePage  = await ctx.newPage();
+        await ridePage.addInitScript(({ t }) => {
+          try { localStorage.setItem('theme', t); localStorage.setItem('welcomed', '1'); } catch(_) {}
+        }, { t: rfTheme });
+
+        process.stdout.write(`  ride-fits ${rfvp.name} ${rfTheme} ${rideLabel} …`);
+        const seenCuts = new Set();
+
+        try {
+          const url = task.kind === 'journey'
+            ? BASE_URL + '/train?j=' + task.slug
+            : BASE_URL + '/train';
+          try {
+            await ridePage.goto(url, { waitUntil: 'networkidle', timeout: 45_000 });
+          } catch {
+            await ridePage.goto(url, { waitUntil: 'domcontentloaded', timeout: 45_000 });
+          }
+          await ridePage.waitForTimeout(800);
+
+          const ready = await ridePage.waitForFunction(() => !!window.__train, { timeout: 5_000 }).catch(() => false);
+          if (!ready) {
+            await ridePage.addScriptTag({ url: BASE_URL + '/train.js' });
+            await ridePage.waitForFunction(() => !!window.__train, { timeout: 5_000 }).catch(() => {});
+          }
+          await ridePage.waitForTimeout(400);
+
+          if (task.kind === 'random') {
+            const btn = await ridePage.$('#board-random');
+            if (btn) { await btn.click(); await ridePage.waitForTimeout(800); }
+          }
+
+          const rideVisible = await ridePage.$('#train-ride:not([hidden])');
+          if (!rideVisible) {
+            flag('/train', rfvp.name, rfTheme, 'RIDE_FITS', `${rideLabel}: ride never started`);
+            await ridePage.close();
+            process.stdout.write(' ✓\n');
+            continue;
+          }
+
+          let stopNum = 1;
+          await checkStopFits(ridePage, rfvp.name, rfTheme, rideLabel, `stop${stopNum}`, seenCuts);
+
+          let atEnd = false;
+          for (let step = 0; step < 20; step++) {
+            if (await ridePage.$('#ride-ending:not([hidden])')) { atEnd = true; break; }
+            const rideBtn = await ridePage.$('.btn-ride-on, .btn-ride-q, #btn-ride-q');
+            if (rideBtn) {
+              await rideBtn.click();
+              await ridePage.waitForTimeout(600);
+              await ridePage.evaluate(() => window.scrollTo(0, 0));
+              stopNum++;
+              if (!await ridePage.$('#ride-ending:not([hidden])')) {
+                await checkStopFits(ridePage, rfvp.name, rfTheme, rideLabel, `stop${stopNum}`, seenCuts);
+              } else {
+                atEnd = true; break;
+              }
+              continue;
+            }
+            break;
+          }
+
+          if (!atEnd) {
+            flag('/train', rfvp.name, rfTheme, 'RIDE_FITS',
+              `${rideLabel}: never reached ending after ${stopNum} stops`);
+          } else {
+            // Ending: final question + top 120px of tool frame visible without scrolling
+            const ec = await ridePage.evaluate(() => {
+              const ending = document.getElementById('ride-ending');
+              if (!ending || ending.hidden) return { endingHidden: true };
+              const q = ending.querySelector('.ending-q, .combine-final-q');
+              const frame = ending.querySelector('.ride-embed-frame, iframe');
+              if (!q) return { noQ: true };
+              const qR = q.getBoundingClientRect();
+              const qVis = qR.top >= -1 && qR.bottom <= window.innerHeight + 1;
+              if (!frame) return { qVis, noFrame: true, qTop: Math.round(qR.top), vh: window.innerHeight };
+              const fR = frame.getBoundingClientRect();
+              const fTop120 = fR.top >= -1 && fR.top + 120 <= window.innerHeight + 1;
+              return { qVis, fTop120, qTop: Math.round(qR.top), fTop: Math.round(fR.top), vh: window.innerHeight };
+            });
+            if (ec.endingHidden) {
+              flag('/train', rfvp.name, rfTheme, 'RIDE_FITS', `${rideLabel} @ending: #ride-ending hidden`);
+            } else if (ec.noQ) {
+              flag('/train', rfvp.name, rfTheme, 'RIDE_FITS', `${rideLabel} @ending: no .ending-q found`);
+            } else {
+              if (!ec.qVis) {
+                flag('/train', rfvp.name, rfTheme, 'RIDE_FITS',
+                  `${rideLabel} @ending: final question not in viewport without scrolling (qTop=${ec.qTop} vh=${ec.vh})`);
+              }
+              if (!ec.noFrame && !ec.fTop120) {
+                flag('/train', rfvp.name, rfTheme, 'RIDE_FITS',
+                  `${rideLabel} @ending: top 120px of tool frame not visible (fTop=${ec.fTop} vh=${ec.vh})`);
+              }
+            }
+          }
+        } catch (e) {
+          flag('/train', rfvp.name, rfTheme, 'RIDE_FITS',
+            `${rideLabel}: error — ${e.message.slice(0, 120)}`);
+        }
+
+        await ridePage.close();
+        process.stdout.write(' ✓\n');
+      }
+
+      await ctx.close();
+    }
+  }
+}
+
 await browser.close();
 
 // ── Build report ──────────────────────────────────────────────────────────────
@@ -1327,7 +1595,7 @@ const lines = [
 if (findings.length === 0) {
   lines.push('All checks passed. ✓');
 } else {
-  const ORDER = ['OVERFLOW', 'MULTIPLE_PRIMARY', 'LOW_CONTRAST', 'TEXT_TOO_SMALL', 'SENTENCE_TOO_SMALL', 'TAP_TARGET', 'TAB_OVERLAP', 'QUOTE_MISSING', 'QUOTE_BEHIND_TAB', 'PILL_MISSING', 'PILL_MISPOSITIONED', 'CHILD_OVERFLOW', 'SHEET_BTN_BEHIND_TAB', 'READER_BTN_OVERFLOW', 'READER_SHEET_OVERFLOW', 'READER_NOT_OPENED', 'STOP_OW_GAP', 'CURATED_KIND_MISSING', 'CURATED_WHY_MISSING', 'CURATED_WHY_CLIPPED', 'TRAIN_END_Q_EMPTY', 'TRAIN_DATA_MISSING', 'TRAIN_DATA_PARSE', 'RIDE_LAYOUT', 'WELCOME_TOP_CLIPPED', 'WELCOME_UNREACHABLE_END', 'WELCOME_START_MISSING', 'WELCOME_START_UNREACHABLE', 'WELCOME_SUB_MISSING', 'WELCOME_SUB_PANEL', 'WELCOME_SUB_FIELD_MISSING', 'WELCOME_SUB_FIELD_INVISIBLE', 'WELCOME_NO_CHILD', 'WELCOME_NO_INNER', 'WELCOME_NO_LAST', 'CLIPPED_TEXT', 'IMG_NO_ALT', 'NO_STEP_LABELS', 'CONSOLE_ERROR'];
+  const ORDER = ['OVERFLOW', 'MULTIPLE_PRIMARY', 'LOW_CONTRAST', 'TEXT_TOO_SMALL', 'SENTENCE_TOO_SMALL', 'TAP_TARGET', 'TAB_OVERLAP', 'QUOTE_MISSING', 'QUOTE_BEHIND_TAB', 'PILL_MISSING', 'PILL_MISPOSITIONED', 'CHILD_OVERFLOW', 'SHEET_BTN_BEHIND_TAB', 'READER_BTN_OVERFLOW', 'READER_SHEET_OVERFLOW', 'READER_NOT_OPENED', 'STOP_OW_GAP', 'CURATED_KIND_MISSING', 'CURATED_WHY_MISSING', 'CURATED_WHY_CLIPPED', 'TRAIN_END_Q_EMPTY', 'TRAIN_DATA_MISSING', 'TRAIN_DATA_PARSE', 'RIDE_LAYOUT', 'RIDE_FITS', 'NOTHING_CUT', 'RIDE_TAP', 'QUESTION_STANDS_ALONE', 'WELCOME_TOP_CLIPPED', 'WELCOME_UNREACHABLE_END', 'WELCOME_START_MISSING', 'WELCOME_START_UNREACHABLE', 'WELCOME_SUB_MISSING', 'WELCOME_SUB_PANEL', 'WELCOME_SUB_FIELD_MISSING', 'WELCOME_SUB_FIELD_INVISIBLE', 'WELCOME_NO_CHILD', 'WELCOME_NO_INNER', 'WELCOME_NO_LAST', 'CLIPPED_TEXT', 'IMG_NO_ALT', 'NO_STEP_LABELS', 'CONSOLE_ERROR'];
   const byType = {};
   for (const f of findings) (byType[f.type] = byType[f.type] ?? []).push(f);
 

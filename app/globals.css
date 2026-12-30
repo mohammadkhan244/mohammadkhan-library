@@ -350,8 +350,8 @@ footer.band{font-size:var(--fs-body)}
 .match-banner-close:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
 @media(max-width:600px){.custom-thought-row{flex-direction:column}.custom-thought-btn{width:100%;height:48px}}
 
-/* ride */
-.train-ride{display:flex;flex-direction:column;gap:0}
+/* ride — fills viewport during a ride */
+.train-ride{display:flex;flex-direction:column;height:100dvh;overflow:hidden}
 .j-qfy{font:700 var(--fs-read)/1.5 'Libre Franklin',system-ui,sans-serif;color:#f5ecc2;margin:0 0 20px}
 @media(max-width:480px){.train-ride.journey-mode .fd-journey-closing-actions{flex-direction:column}.train-ride.journey-mode .fd-journey-closing-actions .btn-sec{width:100%;box-sizing:border-box}}
 
@@ -361,7 +361,7 @@ footer.band{font-size:var(--fs-body)}
 .btn-share-ride{all:unset;cursor:pointer;display:inline-flex;align-items:center;gap:5px;font:500 var(--fs-label) 'Libre Franklin',system-ui,sans-serif;letter-spacing:.04em;color:var(--accent);border:1px solid var(--accent);border-radius:6px;padding:5px 10px;min-height:44px;box-sizing:border-box;line-height:1;flex-shrink:0}
 .btn-share-ride:hover{background:color-mix(in srgb,var(--accent) 10%,transparent)}
 .btn-share-ride:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
-.route-strip-wrap{overflow-x:auto;border-bottom:1px solid var(--border);padding:16px 0 20px;margin-bottom:28px;-webkit-overflow-scrolling:touch}
+.route-strip-wrap{overflow-x:auto;border-bottom:1px solid var(--border);padding:12px 0 16px;flex-shrink:0;-webkit-overflow-scrolling:touch}
 .route-strip{display:flex;align-items:flex-start;gap:0;min-width:max-content}
 .rd-seg{position:relative;display:flex;flex-direction:column;align-items:center;width:64px}
 .rd-dot{all:unset;display:block;width:10px;height:10px;border-radius:50%;background:var(--accent);cursor:pointer;position:relative;z-index:1}
@@ -377,9 +377,12 @@ footer.band{font-size:var(--fs-body)}
 .rd-track.rd-future{background:var(--border)}
 @media(max-width:480px){.rd-seg{width:48px}.rd-track{flex-basis:26px}}
 
-/* ride 2-col layout */
-.ride-layout{display:grid;grid-template-columns:1fr 272px;gap:28px;align-items:start}
-.ride-main{display:flex;flex-direction:column;gap:0;min-width:0}
+/* ride layout — single-column, fills remaining height */
+.ride-layout{flex:1;display:flex;flex-direction:column;min-height:0;overflow:hidden}
+.ride-main{flex:1;display:flex;flex-direction:column;gap:0;min-width:0;min-height:0;overflow-y:auto}
+.carriage-panel{display:none}
+#current-stop{flex:1;display:flex;flex-direction:column;min-height:0}
+.stop-screen-first,.stop-screen-mid{flex:1}
 
 /* stop card — always dark */
 .stop-card{background:#111314;border:1px solid #40456a;border-radius:12px;padding:clamp(18px,3vw,28px)}
@@ -473,8 +476,6 @@ footer.band{font-size:var(--fs-body)}
 
 /* ride responsive */
 @media(max-width:800px){
-  .ride-layout{grid-template-columns:1fr}
-  .carriage-panel{position:static}
   .ow-cards{grid-template-columns:repeat(2,1fr)}
 }
 @media(min-width:601px){
@@ -1590,6 +1591,10 @@ body:has([data-nook]){background:#0d1829}
 /* Reasoning Machine embed */
 .ride-embed-wrap{width:100%;margin:4px 0 8px}
 .ride-embed-frame{width:100%;height:280px;border:1px solid var(--border);background:#0a0908;display:block;transition:height .2s ease}
+/* When ending is active, collapse everything above it so it fills the first screen */
+#train-ride:has(#ride-ending:not([hidden])) #current-stop,
+#train-ride:has(#ride-ending:not([hidden])) #ride-connector,
+#train-ride:has(#ride-ending:not([hidden])) #ride-combine-section{display:none}
 
 /* ── One-screen stop layout ── */
 
@@ -1603,7 +1608,7 @@ body:has([data-nook]){background:#0d1829}
 @media(min-width:801px){.btn-carriage-open{display:none}}
 
 /* Stop screen wrapper */
-.stop-screen-first,.stop-screen-mid{display:flex;flex-direction:column;padding-bottom:0}
+.stop-screen-first,.stop-screen-mid{display:flex;flex-direction:column;padding-bottom:0;min-height:0}
 
 /* First stop */
 .stop-screen-first{justify-content:flex-start;padding-top:clamp(28px,8vh,64px)}
@@ -1621,12 +1626,12 @@ body:has([data-nook]){background:#0d1829}
 .piece-row{display:flex;align-items:center;gap:10px;padding:12px 0;border-bottom:1px solid var(--border)}
 .piece-row:last-child{border-bottom:0}
 .piece-spine{width:4px;min-height:36px;align-self:stretch;border-radius:2px;flex-shrink:0}
-.piece-title{font:500 var(--fs-read)/1.3 'Gilda Display',Georgia,serif;color:var(--text);flex:1;min-width:0;overflow:hidden;text-overflow:ellipsis;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical}
+.piece-title{font:500 var(--fs-read)/1.3 'Gilda Display',Georgia,serif;color:var(--text);flex:1;min-width:0;min-height:44px;display:flex;align-items:center}
 a.piece-title{text-decoration:none;color:var(--accent)}
 a.piece-title:hover{text-decoration:underline}
 button.piece-title.read-inline{font:inherit;text-align:left}
 .piece-meta{font:var(--fs-label)/1 'Libre Franklin',system-ui,sans-serif;color:var(--muted);white-space:nowrap;flex-shrink:0}
-.piece-pickup{all:unset;cursor:pointer;font:500 var(--fs-label)/1 'Libre Franklin',system-ui,sans-serif;color:var(--accent);border:1px solid var(--accent);border-radius:6px;padding:6px 12px;min-height:36px;white-space:nowrap;flex-shrink:0;box-sizing:border-box;display:inline-flex;align-items:center}
+.piece-pickup{all:unset;cursor:pointer;font:500 var(--fs-label)/1 'Libre Franklin',system-ui,sans-serif;color:var(--accent);border:1px solid var(--accent);border-radius:6px;padding:6px 12px;min-height:44px;white-space:nowrap;flex-shrink:0;box-sizing:border-box;display:inline-flex;align-items:center}
 .piece-pickup.picked{background:var(--accent);color:var(--bg)}
 .piece-pickup:hover{opacity:.88}
 .piece-pickup:focus-visible{outline:2px solid var(--signal);outline-offset:2px}
@@ -1641,6 +1646,8 @@ button.piece-title.read-inline{font:inherit;text-align:left}
 .stop-footer-inner{display:flex;flex-direction:column;align-items:stretch;gap:8px;padding:16px 0 24px;margin-top:auto}
 /* On mobile, pin to bottom so it's always visible regardless of stop height */
 @media(max-width:600px){.stop-footer-inner{position:sticky;bottom:calc(52px + env(safe-area-inset-bottom,0px));background:var(--bg);padding-top:12px;border-top:1px solid var(--border)}}
+/* On desktop, make stop screens the scroll container so sticky footer works within them */
+@media(min-width:601px){.stop-screen-first,.stop-screen-mid{overflow-y:auto}.stop-footer-inner{position:sticky;bottom:0;background:var(--bg);padding-top:12px;border-top:1px solid var(--border)}.train-wrap:has(#train-ride:not([hidden])){padding-top:0;padding-bottom:0}.train-ride{height:calc(100dvh - 52px)}}
 
 /* Question / ride-on button (filled, Gilda question + small sub-text) */
 .btn-ride-q{all:unset;cursor:pointer;display:flex;flex-direction:column;align-items:center;gap:6px;width:100%;box-sizing:border-box;background:var(--text);color:var(--bg);border-radius:10px;padding:18px 24px;min-height:44px;text-align:center}
