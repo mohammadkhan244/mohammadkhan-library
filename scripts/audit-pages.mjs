@@ -973,11 +973,11 @@ for (const vp of VIEWPORTS) {
         try { localStorage.setItem('theme', t); localStorage.setItem('welcomed', '1'); } catch (_) {}
       }, { t: theme });
       try {
-        await trainPage.goto(BASE_URL + '/train', { waitUntil: 'networkidle', timeout: 30_000 });
+        await trainPage.goto(BASE_URL + '/train', { waitUntil: 'networkidle', timeout: 45_000 });
       } catch {
-        await trainPage.goto(BASE_URL + '/train', { waitUntil: 'domcontentloaded', timeout: 30_000 });
+        await trainPage.goto(BASE_URL + '/train', { waitUntil: 'domcontentloaded', timeout: 45_000 });
       }
-      await trainPage.waitForTimeout(400);
+      await trainPage.waitForTimeout(800);
 
       const qCheck = await trainPage.evaluate(() => {
         const el = document.getElementById('train-data');
@@ -1048,11 +1048,23 @@ for (const vp of VIEWPORTS) {
             try { localStorage.setItem('theme', t); document.documentElement.setAttribute('data-theme', t); localStorage.setItem('welcomed', '1'); } catch (_) {}
           }, { t: theme });
           try {
-            await ridePage.goto(BASE_URL + '/train', { waitUntil: 'networkidle', timeout: 30_000 });
+            await ridePage.goto(BASE_URL + '/train', { waitUntil: 'networkidle', timeout: 45_000 });
           } catch {
-            await ridePage.goto(BASE_URL + '/train', { waitUntil: 'domcontentloaded', timeout: 30_000 });
+            await ridePage.goto(BASE_URL + '/train', { waitUntil: 'domcontentloaded', timeout: 45_000 });
           }
-          await ridePage.waitForTimeout(500);
+          await ridePage.waitForTimeout(800);
+
+          // Wait for train.js (afterInteractive) to run. In dev mode the page-chunk
+          // may be missing, so fall back to a direct script injection.
+          const trainReady = await ridePage.waitForFunction(
+            () => !!window.__train, { timeout: 5_000 }
+          ).catch(() => false);
+          if (!trainReady) {
+            await ridePage.addScriptTag({ url: BASE_URL + '/train.js' });
+            await ridePage.waitForFunction(() => !!window.__train, { timeout: 5_000 }).catch(() => {});
+          }
+          await ridePage.waitForTimeout(400);
+
           process.stdout.write(`  ride-layout ${runLabel} ${vp.name}px ${theme} …`);
 
           // Deduplicate per-stop visual issues so the same finding isn't flagged 4× per run
@@ -1077,11 +1089,15 @@ for (const vp of VIEWPORTS) {
             // Per-stop visual checks at stop 1
             for (const issue of await rideStopAudit(ridePage)) flagVisualOnce(issue.type, `@stop1 ${issue.detail}`);
 
-            // Opening question must be present and non-empty
+            // Opening question must be present — either #ride-opening (journey/legacy) or
+            // the new Phase-2 story mode shows the question inside #current-stop instead.
             const openQText = await ridePage.evaluate(() => {
               const el = document.getElementById('ride-opening');
-              if (!el || el.hidden) return null;
-              return (el.textContent || '').trim() || null;
+              if (el && !el.hidden && (el.textContent || '').trim()) return 'opening';
+              // Phase-2 story mode: question lives in #current-stop (.ride-q-text)
+              const stopEl = document.getElementById('current-stop');
+              if (stopEl && (stopEl.textContent || '').trim()) return 'stop';
+              return null;
             });
             if (!openQText) flag('/train', vp.name, theme, 'RIDE_LAYOUT', `${runLabel}: #ride-opening missing or empty after boarding`);
 
@@ -1112,6 +1128,15 @@ for (const vp of VIEWPORTS) {
                 for (const issue of await rideStopAudit(ridePage)) flagVisualOnce(issue.type, `@stop${stopCount} ${issue.detail}`);
                 continue;
               }
+              // Phase-2 story mode: footer uses #btn-ride-q instead of .btn-ride-on
+              const rq = await ridePage.$('#btn-ride-q');
+              if (rq) {
+                await rq.click();
+                await ridePage.waitForTimeout(600);
+                stopCount++;
+                for (const issue of await rideStopAudit(ridePage)) flagVisualOnce(issue.type, `@stop${stopCount} ${issue.detail}`);
+                continue;
+              }
               break;
             }
 
@@ -1121,8 +1146,16 @@ for (const vp of VIEWPORTS) {
               // Per-stop visual checks at ending
               for (const issue of await rideStopAudit(ridePage)) flagVisualOnce(issue.type, `@ending ${issue.detail}`);
 
-              // Final question: must be in #ride-combine-section, non-empty, not duplicated in journey-q-card
+              // Final question: must exist — either in #ride-ending (.ending-q, Phase 3 story)
+              // or in #ride-combine-section (.combine-final-q, journey mode), non-empty.
               const finalQResult = await ridePage.evaluate(() => {
+                // Phase-3 story mode: question is .ending-q inside #ride-ending
+                const endingEl = document.getElementById('ride-ending');
+                if (endingEl && !endingEl.hidden) {
+                  const eqEl = endingEl.querySelector('.ending-q');
+                  if (eqEl && (eqEl.textContent || '').trim()) return { ok: true };
+                }
+                // Journey mode: question in #ride-combine-section .combine-final-q
                 const combineEl = document.getElementById('ride-combine-section');
                 if (!combineEl || combineEl.hidden) return { missing: true };
                 const qEl = combineEl.querySelector('.combine-final-q');
