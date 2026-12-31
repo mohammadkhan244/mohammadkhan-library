@@ -81,7 +81,7 @@ export default async function TrainPage() {
     const resolve = (ids, type) => ids.flatMap(id => {
       const item = type === 'story' ? storyById.get(norm(id)) : postById.get(norm(id));
       return item
-        ? [{ type, title: item.t, url: item.url, nid: item.nid, readOnSite: item.readOnSite || false, thread: item.thread || [], subjects: item.subjects || [] }]
+        ? [{ type, title: item.t, f: item.f || '', w: item.w || null, url: item.url, nid: item.nid, readOnSite: item.readOnSite || false, thread: item.thread || [], subjects: item.subjects || [] }]
         : [];
     });
     const allPieces = [...resolve(j.piecesIds, 'story'), ...resolve(j.newsletterIds, 'post')];
@@ -100,8 +100,8 @@ export default async function TrainPage() {
       .filter(item => !allPieceUrls.has(item.url) &&
         (item.thread?.some(t => pieceTags.thread.has(t)) || item.subjects?.some(s => pieceTags.subjects.has(s))))
       .slice(0, 3)
-      .map(item => ({ type: item._type, title: item.t, url: item.url, nid: item.nid, readOnSite: item.readOnSite || false }));
-    const pickPiece = p => ({ type: p.type, title: p.title, url: p.url, nid: p.nid, readOnSite: p.readOnSite || false });
+      .map(item => ({ type: item._type, title: item.t, f: item.f || '', w: item.w || null, url: item.url, nid: item.nid, readOnSite: item.readOnSite || false }));
+    const pickPiece = p => ({ type: p.type, title: p.title, f: p.f || '', w: p.w || null, url: p.url, nid: p.nid, readOnSite: p.readOnSite || false });
     return {
       slug:            slugify(j.name),
       name:            j.name,
@@ -250,23 +250,14 @@ export default async function TrainPage() {
         <div className="train-ride" id="train-ride" hidden>
           <div className="route-strip-wrap">
             <div className="route-hd">
-              <p className="route-label" id="route-label">Your route</p>
-              <div className="route-hd-right">
-                <button className="btn-carriage-open" id="carriage-open" hidden>Your carriage · 0 of 3</button>
-                <button className="btn-share-ride" id="share-ride" aria-label="Share this ride" hidden>
-                  <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M1 5.5A1.5 1.5 0 0 1 2.5 4h11A1.5 1.5 0 0 1 15 5.5v5A1.5 1.5 0 0 1 13.5 12h-11A1.5 1.5 0 0 1 1 10.5v-5z" stroke="currentColor" strokeWidth="1.5"/><path d="M5.5 4v8" stroke="currentColor" strokeWidth="1.2" strokeDasharray="1.5 1.5"/></svg>
-                  <span className="btn-label">Share ride</span>
-                </button>
-              </div>
+              <div className="route-strip" id="route-bar" role="navigation" aria-label="Route stops" />
+              <button className="btn-carriage-open" id="carriage-open" hidden>Your carriage · 0 of 3</button>
             </div>
-            <div className="route-strip" id="route-bar" role="navigation" aria-label="Route stops" />
-            <p id="j-cur-stop-name" className="j-cur-stop-name" aria-live="polite"></p>
           </div>
 
           <div className="ride-layout">
             <div className="ride-main">
               <div id="ride-opening" hidden />
-              <div id="ride-connector" hidden />
               <div id="current-stop" />
               <div id="journey-q-card" />
               <div id="stop-footer" />
