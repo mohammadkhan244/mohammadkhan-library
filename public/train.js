@@ -1,6 +1,6 @@
 {
 const D = JSON.parse(document.getElementById('train-data').textContent);
-const { stories, towns, questions } = D;
+const { stories, towns } = D;
 const journeys         = D.journeys         || [];
 const journeyQuestions = D.journeyQuestions || [];
 const threadQuestions  = D.threadQuestions  || {};
@@ -73,6 +73,8 @@ let jCarriage  = [];       // {title, url, type}
 let lastConnWhy = '';  // connection why text that led to current stop
 let firstStoryQ = '';  // opening question computed when boarding
 let passedThrough = []; // every story shown as current stop this ride
+let nextAutoStory = null; // pre-computed next stop story (for question button)
+let nextAutoTown  = null; // pre-computed next town
 
 // ── helpers ──
 const townById = id => towns.find(t => t.id === id);
@@ -558,9 +560,7 @@ function board_(story) {
   lastConnWhy = '';
   firstStoryQ = story.question
     || (story.thread || []).reduce((q, t) => q || threadQuestions[t] || '', '')
-    // last resort: any thread question keeps the opening from being blank
     || pickRandom(Object.values(threadQuestions).filter(Boolean))
-    || pickRandom(Object.values(questions).flat().filter(Boolean))
     || '';
   const rideEl = $('train-ride');
   if (rideEl) rideEl.classList.remove('journey-mode');
@@ -626,11 +626,7 @@ function townColor(id) {
 // ── route strip — visited + ghost upcoming ──
 function renderRoute() {
   const bar = $('route-bar');
-  const lbl = $('route-label');
   if (!bar) return;
-  if (lbl) lbl.textContent = `Your route · ${route.length} ${route.length === 1 ? 'stop' : 'stops'}`;
-  const shareBtn = $('share-ride');
-  if (shareBtn) shareBtn.hidden = route.length < 1;
 
   const adj = getAdjacentTowns().filter(tid => !route.includes(tid)).slice(0, 3);
   const parts = [];
@@ -643,7 +639,6 @@ function renderRoute() {
     parts.push(
       `<div class="rd-seg ${isCur ? 'rd-cur' : 'rd-past'}" data-town="${esc(tid)}">` +
         `<button class="rd-dot" aria-label="${isCur ? 'Current stop: ' + name : 'Back to ' + name}" ${isCur ? 'disabled' : ''}></button>` +
-        `<span class="rd-name">${name}</span>` +
       `</div>`
     );
   });
@@ -655,7 +650,6 @@ function renderRoute() {
     parts.push(
       `<div class="rd-seg rd-future" data-town="${esc(tid)}">` +
         `<button class="rd-dot" aria-label="Go to ${name}"></button>` +
-        `<span class="rd-name">${name}</span>` +
       `</div>`
     );
   });
@@ -685,72 +679,301 @@ function renderStop() {
   const el = $('current-stop'); if (!el) return;
   if (mode !== 'journey' && !curStory) return;
 
-  // connector above (not for first stop)
-  const connEl = $('ride-connector');
-  if (connEl) {
-    const showConn = (mode !== 'journey' && route.length > 1) || (mode === 'journey' && jStep > 0);
-    if (showConn) {
-      const why = mode === 'journey' ? '' : lastConnWhy;
-      const whyLine = why ? `<p class="rc-why-line">${esc(why)}</p>` : '';
-      connEl.innerHTML = `<div class="ride-connector-inner">
-        <svg width="2" height="72" viewBox="0 0 2 72" fill="none" aria-hidden="true" class="rc-track-svg">
-          <line x1="1" y1="0" x2="1" y2="67" class="rc-track-line" stroke-dasharray="4 6"/>
-          <circle cx="1" cy="71" r="2.5" class="rc-track-dot"/>
-        </svg>
-        ${whyLine}
-      </div>`;
-      connEl.hidden = false;
-    } else {
-      connEl.innerHTML = '';
-      connEl.hidden = true;
-    }
-  }
-
   if (mode === 'journey') { renderJourneyStop(); return; }
 
   const s = curStory;
-  const inCarriage = carriage.some(c => c.id === s.id);
-  const spine = spineColor(s.f);
-  const metaStr = [s.f, s.w ? `Week ${String(s.w).padStart(3, '0')}` : '', s.wc ? fmtWc(s.wc) : ''].filter(Boolean).join(' · ');
-  const whyText = lastConnWhy || s.why || '';
+  const isFirst = route.length === 1;
 
-  let readBtn = '';
-  if (s.url) {
-    if (s.readOnSite && s.nid) {
-      readBtn = `<button class="btn-read-it read-inline" data-nid="${esc(s.nid)}" data-type="story" data-t="${esc(s.t)}" data-meta="${esc(metaStr)}" data-url="${esc(s.url)}">Read it</button>`;
+  // Pre-compute next stop so question button text is stable
+  nextAutoTown  = getAutoNextTown();
+  const nextBridge = storiesInBothTowns(curTown, nextAutoTown).filter(x => !passedThrough.some(p => p.id === x.id));
+  const nextFallback = storiesInTown(nextAutoTown).filter(x => !passedThrough.some(p => p.id === x.id));
+  nextAutoStory = nextBridge.length
+    ? nextBridge[Math.floor(Math.random() * nextBridge.length)]
+    : (nextFallback.length ? nextFallback[0] : (storiesInTown(nextAutoTown)[0] || null));
+
+  const footerHtml = _footerHtml();
+
+  if (isFirst) {
+    // ── First stop: opening question + first sentence ──
+    const qHtml = firstStoryQ
+      ? esc(firstStoryQ).replace(/\?$/, '<span class="ride-q-signal">?</span>')
+      : '';
+    const sentHtml = (s.discovery || s.why)
+      ? `<p class="stop-first-sent">${esc(s.discovery || s.why)}</p>`
+      : '';
+    el.innerHTML = `<div class="stop-screen-first">${qHtml ? `<p class="ride-q-text">${qHtml}</p>` : ''}${sentHtml}${footerHtml}</div>`;
+    _wireFooter(el);
+  } else {
+    // ── Middle stop: heading (as reader link) + sentence + piece row + where I saw this ──
+    const inCarriage = carriage.some(c => c.id === s.id);
+    const spine = spineColor(s.f);
+    const metaStr = [s.f, s.w ? 'week ' + String(s.w).padStart(3,'0') : ''].filter(Boolean).join(', ');
+
+    let headingInner = '';
+    if (s.url) {
+      if (s.readOnSite && s.nid) {
+        headingInner = `<button class="read-inline" data-nid="${esc(s.nid)}" data-type="story" data-t="${esc(s.t)}" data-meta="${esc(metaStr)}" data-url="${esc(s.url)}">${esc(s.t)}</button>`;
+      } else {
+        headingInner = `<a href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">${esc(s.t)}<span class="sr-only"> (opens in a new tab)</span></a>`;
+      }
     } else {
-      readBtn = `<a class="btn-read-it" href="${esc(s.url)}" target="_blank" rel="noopener noreferrer">Read it<span class="sr-only"> (opens in a new tab)</span></a>`;
+      headingInner = esc(s.t);
+    }
+
+    const whereText = s.why || '';
+    const whereHtml = whereText
+      ? `<details class="stop-where"><summary class="stop-where-sum">Where I saw this</summary><p class="stop-where-text">${esc(whereText)}</p></details>`
+      : '';
+
+    el.innerHTML = `<div class="stop-screen-mid">
+      <h2 class="stop-heading" id="stop-title" tabindex="-1">${headingInner}</h2>
+      ${s.discovery ? `<p class="stop-sentence">${esc(s.discovery)}</p>` : ''}
+      <hr class="stop-rule" aria-hidden="true">
+      <div class="stop-piece-rows">
+        <div class="piece-row">
+          <div class="piece-spine" style="background:${spine}" aria-hidden="true"></div>
+          <span class="piece-meta">${esc(metaStr)}</span>
+          <button class="piece-pickup${inCarriage ? ' picked' : ''}" data-id="${esc(s.id)}">${inCarriage ? '✓ In carriage' : 'Pick up'}</button>
+        </div>
+      </div>${whereHtml}${footerHtml}
+    </div>`;
+
+    el.querySelector('.piece-pickup').onclick = () => toggleCarriage(s);
+    _wireFooter(el);
+
+    requestAnimationFrame(() => {
+      const h = el.querySelector('#stop-title');
+      if (h) h.focus({ preventScroll: true });
+      ariaAnnounce(`Stop: ${s.t}`);
+    });
+  }
+
+  renderStopFooter(); // clears standalone #stop-footer div
+}
+
+// ── stop footer — question button + change trains ──
+// Returns the HTML fragment to embed inside .stop-screen-* divs
+function _footerHtml() {
+  const isFirst = route.length === 1;
+  let rideQ = '';
+  if (!isFirst && nextAutoStory) {
+    rideQ = nextAutoStory.question || '';
+    if (!rideQ && nextAutoStory.thread?.length) {
+      for (const t of nextAutoStory.thread) {
+        if (threadQuestions[t]) { rideQ = threadQuestions[t]; break; }
+      }
     }
   }
 
-  el.innerHTML = `
-    <div class="stop-card-new" style="--spine:${spine}">
-      <div class="stop-spine" aria-hidden="true"></div>
-      <div class="stop-body">
-        <span class="stop-meta-new">${esc(metaStr)}</span>
-        <h2 class="stop-title-new">${esc(s.t)}</h2>
-        ${whyText ? `<p class="stop-why-new">${esc(whyText)}</p>` : ''}
-        <div class="stop-actions-new">
-          ${readBtn}
-          <button class="pickup-btn-new ${inCarriage ? 'picked' : ''}" data-id="${esc(s.id)}">${inCarriage ? '✓ In carriage' : 'Pick up'}</button>
-        </div>
-      </div>
-    </div>`;
-  el.querySelector('.pickup-btn-new').onclick = () => toggleCarriage(s);
+  let btnInner = '';
+  if (rideQ) {
+    btnInner = `<span class="qr-question">${esc(rideQ).replace(/\?$/, '<span class="qr-signal">?</span>')}</span><span class="qr-rideon">Ride on →</span>`;
+  } else {
+    btnInner = `<span class="qr-rideon">Ride on →</span>`;
+  }
+
+  return `<div class="stop-footer-inner">
+    <button class="btn-ride-q" id="btn-ride-q">${btnInner}</button>
+    <button class="btn-change-trains" id="btn-change-trains">Change trains</button>
+  </div>`;
 }
 
-// ── opening question — only on first stop ──
+// Wire footer button handlers after innerHTML is set on a container
+function _wireFooter(container) {
+  const rideBtn = container.querySelector('#btn-ride-q');
+  if (rideBtn) rideBtn.onclick = () => {
+    if (nextAutoTown && nextAutoStory) {
+      if (!route.includes(nextAutoTown)) route.push(nextAutoTown);
+      curTown    = nextAutoTown;
+      curStory   = nextAutoStory;
+      passedThrough.push(curStory);
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    } else {
+      moveToTown(getAutoNextTown());
+    }
+  };
+  const ctBtn = container.querySelector('#btn-change-trains');
+  if (ctBtn) ctBtn.onclick = openChangeTrain;
+}
+
+function renderStopFooter() {
+  // Footer is now inline inside the stop container; clear the standalone div
+  const el = $('stop-footer'); if (el) el.innerHTML = '';
+}
+
+// ── change trains panel ──
+function openChangeTrain() {
+  const panel = $('ct-panel'); if (!panel) return;
+  renderChangeTrain();
+  panel.hidden = false;
+  requestAnimationFrame(() => {
+    const first = panel.querySelector('button, a');
+    if (first) first.focus();
+  });
+}
+
+function closeChangeTrain() {
+  const panel = $('ct-panel'); if (!panel) return;
+  panel.hidden = true;
+  $('btn-change-trains')?.focus();
+}
+
+function renderChangeTrain() {
+  const inner = $('ct-inner'); if (!inner) return;
+
+  const allChoices = _buildRideChoices();
+  const rcHtml = allChoices.length ? `
+    <p class="ct-label">Next stops</p>
+    <div class="rc-cards">${allChoices.map(({ story: s, why, townId }) => {
+      const spine = spineColor(s.f);
+      const town = townById(townId || s.towns[0]);
+      const metaStr = [s.f, town?.name || ''].filter(Boolean).join(' · ');
+      return `<button class="rc-card" data-nid="${esc(s.nid)}" data-why="${esc(why)}" data-tid="${esc(townId || s.towns[0])}" style="--spine:${spine}">
+        <div class="rc-spine" aria-hidden="true"></div>
+        <div class="rc-body">
+          <span class="rc-meta">${esc(metaStr)}</span>
+          <span class="rc-title">${esc(s.t)}</span>
+          ${why ? `<p class="rc-why">${esc(why)}</p>` : ''}
+        </div>
+      </button>`;
+    }).join('')}</div>` : '';
+
+  const adj = getAdjacentTowns();
+  const autoNext = getAutoNextTown();
+  const nextTown = townById(autoNext);
+  const curTownName = esc(townById(curTown)?.name || curTown);
+  const owCards = [];
+  const usedTowns = new Set();
+  for (const tid of adj) {
+    if (owCards.length >= 4) break;
+    if (usedTowns.has(tid)) continue;
+    const bridges = storiesInBothTowns(curTown, tid);
+    if (!bridges.length) continue;
+    const s = pickRandom(bridges);
+    owCards.push({ s, town: townById(tid) });
+    usedTowns.add(tid);
+  }
+  const owHtml = owCards.length ? `
+    <p class="ct-ow-label">Out the window · between ${curTownName} and ${esc(nextTown?.name || autoNext)}</p>
+    <div class="ow-cards">${owCards.map(({ s, town }) => {
+      const col = townColor(town?.id || s.towns[0]);
+      const weekStr = s.w ? `Week ${String(s.w).padStart(3, '0')} · ` : '';
+      return `<button class="ow-card" data-sid="${esc(s.id)}" data-tid="${esc(town?.id || s.towns[0])}">
+        <div class="ow-town-bar" style="background:${col}"></div>
+        <span class="ow-meta">${weekStr}${esc(s.f || '')}</span>
+        <span class="ow-title">${esc(s.t)}</span>
+        <span class="ow-hop">Hop off here →</span>
+      </button>`;
+    }).join('')}</div>` : '';
+
+  const offLine = carriage.length ? _pickOffLine() : null;
+  if (offLine) shownOffLine.add(offLine.item.nid);
+  const offLineHtml = offLine ? (() => {
+    const { item, why } = offLine;
+    const inner2 = `<span class="otl-title">${esc(item.t)}</span><span class="otl-why">${esc(why)}</span>`;
+    return item.url
+      ? `<div class="otl-wrap"><a class="otl-card" href="${esc(item.url)}" target="_blank" rel="noopener noreferrer">${inner2}<span class="sr-only"> (opens in a new tab)</span></a></div>`
+      : `<div class="otl-wrap"><div class="otl-card">${inner2}</div></div>`;
+  })() : '';
+
+  inner.innerHTML = `
+    <div class="ct-hd">
+      <span class="ct-title">Change trains</span>
+      <button class="ct-close" id="ct-close" aria-label="Close change trains">✕</button>
+    </div>
+    ${rcHtml}${owHtml}${offLineHtml}`;
+
+  inner.querySelector('#ct-close').onclick = closeChangeTrain;
+
+  inner.querySelectorAll('.rc-card').forEach(card => {
+    card.onclick = () => {
+      const story = stories.find(s => s.nid === card.dataset.nid);
+      if (!story) return;
+      lastConnWhy = card.dataset.why || '';
+      const nextTownId = card.dataset.tid || story.towns[0];
+      if (!route.includes(nextTownId)) route.push(nextTownId);
+      curTown = nextTownId;
+      curStory = story;
+      passedThrough.push(story);
+      closeChangeTrain();
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+  });
+
+  inner.querySelectorAll('.ow-card').forEach(card => {
+    card.onclick = () => {
+      const sid = card.dataset.sid, tid = card.dataset.tid;
+      const story = stories.find(x => x.id === sid);
+      if (!story || !tid) return;
+      if (!route.includes(tid)) route.push(tid);
+      curTown = tid;
+      curStory = story;
+      passedThrough.push(story);
+      closeChangeTrain();
+      renderAll();
+      window.scrollTo({ top: 0, behavior: 'smooth' });
+    };
+  });
+}
+
+// ── mobile carriage bottom sheet ──
+function openCarriageSheet() {
+  const overlay = $('cp-overlay'); if (!overlay) return;
+  const sheet   = $('cp-sheet');   if (!sheet)   return;
+  if (!carriage.length) return;
+
+  const itemsHtml = carriage.map(s => {
+    const town = townById(s.towns[0]);
+    return `<div class="cp-item">
+      <div class="cp-info">
+        <span class="cp-town">${esc(town?.name || s.towns[0])} · ${esc(s.f || '')}</span>
+        <span class="cp-item-title">${esc(s.t)}</span>
+      </div>
+      <button class="cp-rm" data-id="${esc(s.id)}" aria-label="Remove ${esc(s.t)}">×</button>
+    </div>`;
+  }).join('');
+
+  const sheetDiscPieces = carriage.filter(s => s.discovery);
+  const sheetDiscHtml = sheetDiscPieces.length
+    ? `<div class="cp-discoveries">${sheetDiscPieces.map(s => `<div class="cp-discovery" style="--disc-spine:${spineColor(s.f)}">
+        <div class="cp-disc-rule" aria-hidden="true"></div>
+        <p class="cp-disc-text">${esc(s.discovery)}</p>
+      </div>`).join('')}</div>`
+    : '';
+
+  sheet.innerHTML = `
+    <div class="cp-hd">
+      <span class="cp-title">Your carriage</span>
+      <button class="cp-sheet-close" id="cp-sheet-close" aria-label="Close carriage">✕</button>
+    </div>
+    <div class="cp-items">${itemsHtml}</div>
+    ${sheetDiscHtml}`;
+
+  sheet.querySelectorAll('.cp-rm').forEach(btn => {
+    btn.onclick = () => {
+      const s = carriage.find(c => c.id === btn.dataset.id);
+      if (s) { toggleCarriage(s); openCarriageSheet(); }
+    };
+  });
+  sheet.querySelector('#cp-sheet-close').onclick = closeCarriageSheet;
+
+  overlay.hidden = false;
+  requestAnimationFrame(() => { sheet.querySelector('#cp-sheet-close')?.focus(); });
+}
+
+function closeCarriageSheet() {
+  const overlay = $('cp-overlay'); if (!overlay) return;
+  overlay.hidden = true;
+  $('carriage-open')?.focus();
+}
+
+// ── opening question — handled inline inside renderStop / renderJourneyStop ──
 function renderOpening() {
   const el = $('ride-opening');
-  if (!el) return;
-  // hide on any stop after the first (route-bar line is sufficient context from stop 2 onwards)
-  const pastFirstStop = mode === 'journey' ? jStep > 0 : route.length > 1;
-  if (pastFirstStop) { el.hidden = true; return; }
-  const q = mode === 'journey' ? curJourney?.question : firstStoryQ;
-  if (!q) { el.hidden = true; return; }
-  const qHtml = esc(q).replace(/\?$/, '<span class="ride-q-signal">?</span>');
-  el.innerHTML = `<p class="ride-q-text">${qHtml}</p>`;
-  el.hidden = false;
+  if (el) el.hidden = true;
 }
 
 // ── ride choices (curated next-stop options) ──
@@ -761,17 +984,19 @@ function renderRideChoices() {
     if (mode === 'journey') renderJourneyNextDep();
     return;
   }
-  // clear journey-mode elements that occupy same DOM area
+  // Story mode: stop-footer handles navigation; hide ride choices and clear out-window
+  el.hidden = true;
   const owEl = $('out-window');
   const ndWrap = $('next-dep-wrap');
   if (owEl) owEl.innerHTML = '';
   if (ndWrap) ndWrap.hidden = true;
+}
 
+// ── story ride choices (called from renderChangeTrain) ──
+function _buildRideChoices() {
   const nid = curStory?.nid;
   const isSecondStop = route.length === 1;
   const curatedStops = nid ? getCuratedNextStops(nid, isSecondStop) : [];
-
-  // auto fallback
   const autoStops = [];
   if (curatedStops.length < 3) {
     const autoNext = getAutoNextTown();
@@ -787,123 +1012,40 @@ function renderRideChoices() {
       autoStops.push({ story: pickRandom(pool), why: '', kind: 'auto', townId: tid });
     }
   }
-
-  const allChoices = [...curatedStops, ...autoStops].slice(0, 3);
-  if (!allChoices.length) { el.hidden = true; return; }
-
-  const cards = allChoices.map(({ story: s, why, townId }) => {
-    const spine = spineColor(s.f);
-    const town = townById(townId || s.towns[0]);
-    const metaStr = [s.f, town?.name || ''].filter(Boolean).join(' · ');
-    return `<button class="rc-card" data-nid="${esc(s.nid)}" data-why="${esc(why)}" data-tid="${esc(townId || s.towns[0])}" style="--spine:${spine}">
-      <div class="rc-spine" aria-hidden="true"></div>
-      <div class="rc-body">
-        <span class="rc-meta">${esc(metaStr)}</span>
-        <span class="rc-title">${esc(s.t)}</span>
-        ${why ? `<p class="rc-why">${esc(why)}</p>` : ''}
-      </div>
-    </button>`;
-  });
-
-  el.innerHTML = `<div class="rc-cards">${cards.join('')}</div>`;
-  el.hidden = false;
-
-  el.querySelectorAll('.rc-card').forEach(card => {
-    card.onclick = () => {
-      const story = stories.find(s => s.nid === card.dataset.nid);
-      if (!story) return;
-      lastConnWhy = card.dataset.why || '';
-      const nextTown = card.dataset.tid || story.towns[0];
-      if (!route.includes(nextTown)) route.push(nextTown);
-      curTown = nextTown;
-      curStory = story;
-      passedThrough.push(story);
-      renderAll();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    };
-  });
+  return [...curatedStops, ...autoStops].slice(0, 3);
 }
 
-// ── inline combine section ──
+// ── final question for the ending (shared by renderCombineSection + renderEnding) ──
+function _endingQuestion() {
+  if (mode === 'journey') {
+    return curJourney?.questionForYou || curJourney?.question
+        || pickRandom(Object.values(threadQuestions).filter(Boolean)) || '';
+  }
+  const pcs  = carriage.length >= 2 ? carriage : passedThrough.slice(-2);
+  const last = pcs[pcs.length - 1];
+  let q = (last?.nextQuestion) || '';
+  if (!q && last) for (const t of (last.thread || [])) { if (threadQuestions[t]) { q = threadQuestions[t]; break; } }
+  if (!q) for (const p of passedThrough) { for (const t of (p.thread || [])) { if (threadQuestions[t]) { q = threadQuestions[t]; break; } } if (q) break; }
+  if (!q) { const allT = Object.values(threadQuestions).filter(Boolean); if (allT.length) q = pickRandom(allT); }
+  return q;
+}
+
+// ── inline combine section — merge SVG visual divider only ──
 function renderCombineSection() {
   const el = $('ride-combine-section');
   if (!el) return;
 
-  if (mode === 'journey') {
-    // at the ending (jStep=3), always show for the final Q — merge SVG/pieces only if 2+ picks
-    if (jStep !== 3 && jCarriage.length < 2) { el.hidden = true; return; }
-  } else {
-    // show when 2+ picks OR the ride has reached 4 stops (passedThrough tracks story count)
-    if (carriage.length < 2 && passedThrough.length < 4) { el.hidden = true; return; }
-  }
+  const show = mode === 'journey'
+    ? jStep === 3
+    : (carriage.length >= 2 || passedThrough.length >= 4);
+  if (!show) { el.hidden = true; return; }
 
-  const mergeSvg = `<svg class="merge-svg" width="40" height="52" viewBox="0 0 40 52" fill="none" aria-hidden="true">
-    <line x1="10" y1="0" x2="20" y2="47" class="merge-track-line" stroke-dasharray="4 6"/>
-    <line x1="30" y1="0" x2="20" y2="47" class="merge-track-line" stroke-dasharray="4 6"/>
-    <circle cx="20" cy="50" r="2.5" class="merge-track-dot"/>
-  </svg>`;
-
-  // discovery row (story mode only)
-  let discoveryHtml = '';
-  let discPieces = [];
-  if (mode !== 'journey') {
-    // use picked-up pieces for discovery; fall back to last 2 passed-through if fewer than 2 picks
-    const srcPieces = carriage.length >= 2 ? carriage : passedThrough.slice(-2);
-    discPieces = srcPieces.filter(s => s.discovery);
-    discoveryHtml = discPieces.length >= 2
-      ? `<div class="discovery-row">${discPieces.map(s => `<div class="discovery-col" style="--spine:${spineColor(s.f)}">
-          <div class="discovery-rule" aria-hidden="true"></div>
-          <span class="discovery-title">${esc(s.t)}</span>
-          <p class="discovery-text">${esc(s.discovery)}</p>
-        </div>`).join('')}</div>`
-      : '';
-  }
-
-  // final question
-  let q = '';
-  if (mode === 'journey') {
-    q = curJourney?.questionForYou || curJourney?.question || '';
-    if (!q) q = pickRandom(Object.values(threadQuestions).filter(Boolean)) || '';
-    if (!q) q = pickRandom(Object.values(questions).flat().filter(Boolean)) || '';
-  } else {
-    // use picks if available, otherwise last 2 stories passed through
-    const pcs = carriage.length >= 2 ? carriage : passedThrough.slice(-2);
-    const last = pcs[pcs.length - 1];
-    // 1. last piece's nextQuestion
-    if (last) q = last.nextQuestion || '';
-    // 2. thread Q from last piece
-    if (!q && last) {
-      for (const t of (last.thread || [])) { if (threadQuestions[t]) { q = threadQuestions[t]; break; } }
-    }
-    // 3. thread Q from any story in this ride
-    if (!q) {
-      for (const p of passedThrough) {
-        for (const t of (p.thread || [])) { if (threadQuestions[t]) { q = threadQuestions[t]; break; } }
-        if (q) break;
-      }
-    }
-    // 4. town-pair Q
-    if (!q && pcs.length >= 2) {
-      const ta = pcs[0].towns[0], tb = last.towns[0];
-      const qs = questions[questionKey(ta, tb)] || questions[questionKey(tb, ta)] || [];
-      if (qs.length) q = pickRandom(qs);
-    }
-    // 5. any Q from the data set
-    if (!q) {
-      const allQs = Object.values(questions).flat().filter(Boolean);
-      if (allQs.length) q = pickRandom(allQs);
-    }
-  }
-
-  const qHtml = q
-    ? `<p class="combine-final-q">${esc(q).replace(/\?$/, '<span class="q-signal">?</span>')}</p>`
-    : '';
-
-  // only show merge SVG when there is a question to anchor it to
   el.innerHTML = `<div class="ride-combine-inner">
-    ${qHtml ? `<div class="merge-point">${mergeSvg}</div>` : ''}
-    ${discoveryHtml}
-    ${qHtml}
+    <div class="merge-point"><svg class="merge-svg" width="40" height="52" viewBox="0 0 40 52" fill="none" aria-hidden="true">
+      <line x1="10" y1="0" x2="20" y2="47" class="merge-track-line" stroke-dasharray="4 6"/>
+      <line x1="30" y1="0" x2="20" y2="47" class="merge-track-line" stroke-dasharray="4 6"/>
+      <circle cx="20" cy="50" r="2.5" class="merge-track-dot"/>
+    </svg></div>
   </div>`;
   el.hidden = false;
 }
@@ -912,32 +1054,45 @@ function renderCombineSection() {
 function renderEnding() {
   const el = $('ride-ending');
   if (!el) return;
-  // show at jStep=3 (journey) OR 2+ picks (story) OR 4th stop reached (story)
   if (mode === 'journey' ? jStep !== 3 : (carriage.length < 2 && passedThrough.length < 4)) { el.hidden = true; return; }
+
+  const q = _endingQuestion();
+  const qHtml = q
+    ? `<p class="ending-q">${esc(q).replace(/\?$/, '<span class="q-signal">?</span>')}</p>`
+    : '';
 
   const talkHref  = '/work';
   const talkLabel = esc(trainCopy.startConversation || 'Start a conversation');
+  const closingLine = mode === 'journey'
+    ? esc(curJourney?.after || trainCopy.endingLine || 'Try it on one you heard this week.')
+    : 'Try it on one you heard this week.';
 
   el.innerHTML = `<div class="ride-ending-inner">
-    <p class="ride-ending-line">Try it on one you heard this week.</p>
-    <div class="ride-embed-wrap">
-      <iframe
-        src="https://think-better-nine.vercel.app/embed"
-        class="ride-embed-frame"
-        title="The Reasoning Machine"
-        loading="lazy"
-        sandbox="allow-scripts allow-same-origin allow-forms"
-      ></iframe>
+    <div class="ending-first-screen">
+      ${qHtml}
+      <p class="ride-ending-line">${closingLine}</p>
+      <div class="ride-embed-wrap">
+        <iframe
+          src="https://think-better-nine.vercel.app/embed"
+          class="ride-embed-frame"
+          title="The Reasoning Machine"
+          loading="lazy"
+          sandbox="allow-scripts allow-same-origin allow-forms"
+        ></iframe>
+      </div>
     </div>
     <div class="ride-ending-actions">
       <button class="btn-ride-action" id="copy-ride-end">Copy link to ride</button>
       <button class="btn-ride-action" id="another-q-btn">Ride another line</button>
     </div>
+    <button class="btn-share-ride" id="share-ride" aria-label="Share this ride">
+      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M1 5.5A1.5 1.5 0 0 1 2.5 4h11A1.5 1.5 0 0 1 15 5.5v5A1.5 1.5 0 0 1 13.5 12h-11A1.5 1.5 0 0 1 1 10.5v-5z" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 4v8" stroke="currentColor" stroke-width="1.2" stroke-dasharray="1.5 1.5"/></svg>
+      <span class="btn-label">Share ride</span>
+    </button>
     <a href="${talkHref}" class="ride-conv-link">${talkLabel}</a>
   </div>`;
   el.hidden = false;
 
-  // resize iframe on postMessage from embed — restrict to known embed origin
   window.addEventListener('message', function onRmHeight(e) {
     if (!e.data || e.data.type !== 'rm-embed-height') return;
     if (e.origin !== 'https://think-better-nine.vercel.app') return;
@@ -1048,9 +1203,8 @@ function renderNextDepartures() {
   changelines.forEach(t => addOpt(t.id));
 
   el.innerHTML = opts.map(({ s, town }) => {
-    const title = s.t.length > 28 ? s.t.slice(0, 26) + '…' : s.t;
     return `<button class="nd-card" data-town="${esc(town.id)}">
-      <span class="nd-title">${esc(title)}</span>
+      <span class="nd-title">${esc(s.t)}</span>
       <span class="nd-town">${esc(town.name)}</span>
     </button>`;
   }).join('');
@@ -1068,11 +1222,10 @@ function updateCarriagePanel() {
 
   const itemsHtml = carriage.map(s => {
     const town = townById(s.towns[0]);
-    const title = s.t.length > 32 ? s.t.slice(0, 30) + '…' : s.t;
     return `<div class="cp-item">
       <div class="cp-info">
         <span class="cp-town">${esc(town?.name || s.towns[0])} · ${esc(s.f || '')}</span>
-        <span class="cp-item-title">${esc(title)}</span>
+        <span class="cp-item-title">${esc(s.t)}</span>
       </div>
       <button class="cp-rm" data-id="${esc(s.id)}" aria-label="Remove ${esc(s.t)}">×</button>
     </div>`;
@@ -1082,8 +1235,16 @@ function updateCarriagePanel() {
   if (count >= 2) {
     const a = carriage[0], b = carriage[1];
     const ta = a.towns[0], tb = b.towns[0];
-    const qs = questions[questionKey(ta, tb)] || [];
-    const q = (qs.length ? pickRandom(qs) : 'What connects these two pieces?').replace(/\?$/, '<span class="q-signal">?</span>');
+    let cpQ = '';
+    for (const piece of [a, b]) {
+      for (const t of (piece.thread || [])) { if (threadQuestions[t]) { cpQ = threadQuestions[t]; break; } }
+      if (cpQ) break;
+    }
+    if (!cpQ) {
+      const allT = Object.values(threadQuestions).filter(Boolean);
+      if (allT.length) cpQ = pickRandom(allT);
+    }
+    const q = (cpQ || 'What connects these two pieces?').replace(/\?$/, '<span class="q-signal">?</span>');
     const bridge = storiesInBothTowns(ta, tb).find(s => s.id !== a.id && s.id !== b.id);
     bridgeHtml = `<div class="cp-bridge">
       <p class="cp-where">Where they meet</p>
@@ -1092,6 +1253,15 @@ function updateCarriagePanel() {
     </div>`;
   }
 
+  // Discovery lines from picked-up pieces
+  const discPieces = carriage.filter(s => s.discovery);
+  const discHtml = discPieces.length
+    ? `<div class="cp-discoveries">${discPieces.map(s => `<div class="cp-discovery" style="--disc-spine:${spineColor(s.f)}">
+        <div class="cp-disc-rule" aria-hidden="true"></div>
+        <p class="cp-disc-text">${esc(s.discovery)}</p>
+      </div>`).join('')}</div>`
+    : '';
+
   panel.innerHTML = `
     <div class="cp-hd">
       <span class="cp-title">Your carriage</span>
@@ -1099,6 +1269,7 @@ function updateCarriagePanel() {
     </div>
     ${count === 0 ? '<p class="cp-empty">Pick up stories as you go. Up to 3 pieces travel with you.</p>' : ''}
     ${count > 0 ? `<div class="cp-items">${itemsHtml}</div>` : ''}
+    ${discHtml}
     ${count >= 2 ? `<button class="btn-combine" id="panel-combine">Combine these two</button>` : ''}
     ${bridgeHtml}
     <button class="btn-copy-ride" id="copy-ride">Copy link to this ride</button>`;
@@ -1173,8 +1344,7 @@ function updateCarriageBar() {
   bar.hidden = carriage.length === 0;
 
   chips.innerHTML = carriage.map(s => {
-    const title = s.t.length > 24 ? s.t.slice(0, 22) + '…' : s.t;
-    return `<button class="cb-chip" data-id="${esc(s.id)}" aria-label="Remove ${esc(s.t)} from carriage">${esc(title)}<span class="chip-x">×</span></button>`;
+    return `<button class="cb-chip" data-id="${esc(s.id)}" aria-label="Remove ${esc(s.t)} from carriage">${esc(s.t)}<span class="chip-x">×</span></button>`;
   }).join('');
 
   chips.querySelectorAll('.cb-chip').forEach(chip => {
@@ -1192,6 +1362,20 @@ function updateCarriageBar() {
       else renderCombineSheet(0);
     };
   }
+
+  const openBtn = $('carriage-open');
+  if (openBtn) {
+    openBtn.textContent = `Your carriage · ${carriage.length} of 3`;
+    openBtn.hidden = false;
+    openBtn.onclick = () => {
+      if (window.innerWidth >= 601) {
+        const panel = $('carriage-panel');
+        if (panel) { const first = panel.querySelector('button,a,[tabindex]'); if (first) first.focus(); }
+      } else {
+        openCarriageSheet();
+      }
+    };
+  }
 }
 
 // ── combine sheet ──
@@ -1201,14 +1385,23 @@ function renderCombineSheet(pairIdx) {
   const a = carriage[pairIdx], b = carriage[pairIdx + 1];
   if (!a || !b) return;
   const ta = a.towns[0], tb = b.towns[0];
-  const qs = questions[questionKey(ta, tb)] || [];
   const lastPiece = carriage[carriage.length - 1];
   let q = (lastPiece && lastPiece.nextQuestion) || '';
   if (!q) {
     const thread = lastPiece?.thread || [];
     for (const t of thread) { if (threadQuestions[t]) { q = threadQuestions[t]; break; } }
   }
-  if (!q) q = qs.length ? pickRandom(qs) : 'What connects these two pieces?';
+  if (!q) {
+    for (const piece of carriage) {
+      for (const t of (piece.thread || [])) { if (threadQuestions[t]) { q = threadQuestions[t]; break; } }
+      if (q) break;
+    }
+  }
+  if (!q) {
+    const allT = Object.values(threadQuestions).filter(Boolean);
+    if (allT.length) q = pickRandom(allT);
+  }
+  if (!q) q = 'What connects these two pieces?';
   const bridges = storiesInBothTowns(ta, tb).filter(s => s.id !== a.id && s.id !== b.id).slice(0, 3);
   const qHtml = q.replace(/\?$/, '<span class="q-signal">?</span>');
 
@@ -1292,9 +1485,11 @@ function shareTitle() {
 
 function shareText() {
   if (carriage.length >= 2) {
-    const ta = carriage[0].towns[0], tb = carriage[1].towns[0];
-    const qs = questions[questionKey(ta, tb)] || [];
-    if (qs.length) return pickRandom(qs);
+    for (const piece of carriage) {
+      for (const t of (piece.thread || [])) { if (threadQuestions[t]) return threadQuestions[t]; }
+    }
+    const allT = Object.values(threadQuestions).filter(Boolean);
+    if (allT.length) return pickRandom(allT);
   }
   return "A ride through Mohammad Khan’s Library";
 }
@@ -1363,7 +1558,10 @@ function openShareSheet(callerBtn) {
 }
 
 document.addEventListener('keydown', e => {
-  if (e.key === 'Escape') { const s = $('share-sheet'); if (s && !s.hidden) s.hidden = true; }
+  if (e.key !== 'Escape') return;
+  const ss = $('share-sheet');  if (ss  && !ss.hidden)  { ss.hidden = true; return; }
+  const ct = $('ct-panel');     if (ct  && !ct.hidden)  { closeChangeTrain(); return; }
+  const cp = $('cp-overlay');   if (cp  && !cp.hidden)  { closeCarriageSheet(); return; }
 });
 
 document.addEventListener('click', e => {
@@ -1407,9 +1605,7 @@ function renderJourneyAll() {
 // ── Journey route strip ──
 
 function renderJourneyRoute() {
-  const bar       = $('route-bar');
-  const lbl       = $('route-label');
-  const curNameEl = $('j-cur-stop-name');
+  const bar = $('route-bar');
   if (!bar || !curJourney) return;
   const j = curJourney;
   const steps = [
@@ -1418,10 +1614,6 @@ function renderJourneyRoute() {
     { full: j.keyName  },
     { full: 'End of the line' },
   ];
-  if (lbl) lbl.textContent = 'Your route · ' + steps.length + ' stops';
-  if (curNameEl) curNameEl.textContent = steps[jStep].full;
-  const shareBtn = $('share-ride');
-  if (shareBtn) shareBtn.hidden = jStep < 3;
 
   const parts = [];
   steps.forEach((step, i) => {
@@ -1450,19 +1642,11 @@ function renderJourneyRoute() {
   });
 }
 
-// ── Journey question card (between stop card and out the window) ──
+// ── Journey question card — now inline inside renderJourneyStop footer ──
 
 function renderJourneyQuestionCard() {
-  const el = $('journey-q-card'); if (!el || !curJourney) return;
-  const j  = curJourney;
-  let q = '';
-  if (jStep === 1)      q = j.problemQuestion || '';
-  else if (jStep === 2) q = j.fixQuestion     || '';
-  // jStep=3 questionForYou goes in #ride-combine-section, not here
-  if (!q) { el.innerHTML = ''; return; }
-  el.innerHTML = '<div class="jq-card">'
-    + '<p class="jq-card-q">' + esc(q) + '</p>'
-    + '</div>';
+  const el = $('journey-q-card');
+  if (el) el.innerHTML = '';
 }
 
 // ── Story question card (between stop card and out the window) ──
@@ -1479,12 +1663,10 @@ function renderQuestionCard() {
       if (threadQuestions[t]) { q = threadQuestions[t]; break; }
     }
   }
-  // Priority 3: Town-pair question
-  if (!q && curStory && curStory.towns && curStory.towns.length >= 2) {
-    const qs = questions[questionKey(curStory.towns[0], curStory.towns[1])]
-            || questions[questionKey(curStory.towns[1], curStory.towns[0])]
-            || [];
-    if (qs.length) q = pickRandom(qs);
+  // Priority 3: any thread question
+  if (!q) {
+    const allT = Object.values(threadQuestions).filter(Boolean);
+    if (allT.length) q = pickRandom(allT);
   }
   if (!q) { el.innerHTML = ''; return; }
   el.innerHTML = '<div class="jq-card">'
@@ -1495,82 +1677,101 @@ function renderQuestionCard() {
 // ── Journey stop card ──
 
 function jPieceRowHtml(p) {
-  const chip   = JCHIP[p.type] || '#888';
+  const spine  = JCHIP[p.type] || '#888';
   const picked = jCarriage.some(c => c.url === p.url);
   const titleEl = p.readOnSite && p.nid
-    ? '<button class="fd-journey-piece-title read-inline" data-nid="' + esc(p.nid) + '" data-type="' + esc(p.type) + '" data-t="' + esc(p.title) + '" data-meta="" data-url="' + esc(p.url || '') + '">' + esc(p.title) + '</button>'
-    : '<a href="' + esc(p.url) + '" class="fd-journey-piece-title" target="_blank" rel="noopener noreferrer">' + esc(p.title) + '<span class="sr-only"> (opens in a new tab)</span></a>';
-  return '<div class="fd-journey-piece-row">'
-    + '<span class="fd-journey-piece-chip" style="background:' + chip + '" aria-hidden="true"></span>'
+    ? '<button class="piece-title read-inline" data-nid="' + esc(p.nid) + '" data-type="' + esc(p.type) + '" data-t="' + esc(p.title) + '" data-meta="" data-url="' + esc(p.url || '') + '">' + esc(p.title) + '</button>'
+    : '<a href="' + esc(p.url) + '" class="piece-title" target="_blank" rel="noopener noreferrer">' + esc(p.title) + '<span class="sr-only"> (opens in a new tab)</span></a>';
+  const metaStr = [p.f || p.type, p.w ? 'week ' + String(p.w).padStart(3,'0') : ''].filter(Boolean).join(', ');
+  return '<div class="piece-row">'
+    + '<div class="piece-spine" style="background:' + spine + '" aria-hidden="true"></div>'
     + titleEl
-    + '<button class="pickup-btn j-pickup" data-url="' + esc(p.url) + '" data-title="' + esc(p.title) + '" data-type="' + esc(p.type) + '"' + (picked ? ' data-picked' : '') + '>'
+    + '<span class="piece-meta">' + esc(metaStr) + '</span>'
+    + '<button class="piece-pickup j-pickup' + (picked ? ' picked' : '') + '" data-url="' + esc(p.url) + '" data-title="' + esc(p.title) + '" data-type="' + esc(p.type) + '">'
     + (picked ? '✓ In carriage' : 'Pick up')
     + '</button></div>';
 }
 
-function jPiecesHtml(pieces) {
-  if (!pieces || !pieces.length) return '';
-  return '<div class="fd-journey-pieces">' + pieces.map(jPieceRowHtml).join('') + '</div>';
+function _journeyFooterHtml() {
+  const stepQ = jStep === 1 ? (curJourney.problemQuestion || '')
+              : jStep === 2 ? (curJourney.fixQuestion    || '')
+              : '';
+  let btnInner;
+  if (stepQ) {
+    btnInner = '<span class="qr-question">' + esc(stepQ).replace(/\?$/, '<span class="qr-signal">?</span>') + '</span>'
+      + '<span class="qr-rideon">Ride on →</span>';
+  } else {
+    btnInner = '<span class="qr-rideon">Ride on →</span>';
+  }
+  return '<div class="stop-footer-inner">'
+    + '<button class="btn-ride-q" id="btn-ride-q">' + btnInner + '</button>'
+    + '<button class="btn-change-trains" id="btn-change-trains">Change trains</button>'
+    + '</div>';
+}
+
+function _journeyWireFooter(container) {
+  const rideBtn = container.querySelector('#btn-ride-q');
+  if (rideBtn) rideBtn.onclick = () => {
+    jStep++;
+    renderJourneyAll();
+    window.scrollTo({ top: 0, behavior: 'smooth' });
+  };
+  const ctBtn = container.querySelector('#btn-change-trains');
+  if (ctBtn) ctBtn.onclick = openChangeTrain;
 }
 
 function renderJourneyStop() {
   const el = $('current-stop'); if (!el || !curJourney) return;
   const j  = curJourney;
+
+  if (jStep === 3) { el.innerHTML = ''; return; }
+
   let html = '';
 
   if (jStep === 0) {
-    html = '<div class="stop-card">'
-      + '<p class="stop-desc">' + esc(j.before) + '</p>'
+    const qHtml = esc(j.question).replace(/\?$/, '<span class="ride-q-signal">?</span>');
+    html = '<div class="stop-screen-first">'
+      + '<p class="ride-q-text">' + qHtml + '</p>'
+      + '<p class="stop-first-sent">' + esc(j.before) + '</p>'
+      + _journeyFooterHtml()
       + '</div>';
-  } else if (jStep === 1) {
-    if (j.problemText) {
-      html = '<div class="stop-card">'
-        + '<h2 class="stop-title">' + esc(j.trapName) + '</h2>'
-        + '<p class="fd-journey-stop-plain">' + esc(j.problemText) + '</p>'
-        + '<div class="fd-journey-stop-where">'
-        + '<p class="fd-journey-stop-where-label">Where I saw this</p>'
-        + '<p class="stop-desc">' + esc(j.trap) + '</p>'
-        + jPiecesHtml(j.trapPieces)
-        + '</div>'
-        + '</div>';
-    } else {
-      html = '<div class="stop-card">'
-        + '<h2 class="stop-title">' + esc(j.trapName) + '</h2>'
-        + '<p class="stop-desc">' + esc(j.trap) + '</p>'
-        + jPiecesHtml(j.trapPieces)
-        + '</div>';
-    }
-  } else if (jStep === 2) {
-    if (j.fixText) {
-      html = '<div class="stop-card">'
-        + '<h2 class="stop-title">' + esc(j.keyName) + '</h2>'
-        + '<p class="fd-journey-stop-plain">' + esc(j.fixText) + '</p>'
-        + '<div class="fd-journey-stop-where">'
-        + '<p class="fd-journey-stop-where-label">Where I saw this</p>'
-        + '<p class="stop-desc">' + esc(j.key) + '</p>'
-        + jPiecesHtml(j.keyPieces)
-        + '</div>'
-        + '</div>';
-    } else {
-      html = '<div class="stop-card">'
-        + '<h2 class="stop-title">' + esc(j.keyName) + '</h2>'
-        + '<p class="stop-desc">' + esc(j.key) + '</p>'
-        + jPiecesHtml(j.keyPieces)
-        + '</div>';
-    }
   } else {
-    const more = j.morePieces && j.morePieces.length
-      ? '<div class="fd-journey-more"><p class="fd-journey-more-label">MORE ON THIS</p>' + jPiecesHtml(j.morePieces) + '</div>'
+    const isKey     = jStep === 2;
+    const title     = isKey ? j.keyName  : j.trapName;
+    const mainText  = isKey ? (j.fixText  || j.key)  : (j.problemText || j.trap);
+    const whereText = isKey ? (j.fixText  ? j.key  : '') : (j.problemText ? j.trap : '');
+    const pieces    = isKey ? (j.keyPieces  || []) : (j.trapPieces || []);
+
+    const piecesBlock = pieces.length
+      ? '<hr class="stop-rule" aria-hidden="true">'
+        + '<div class="stop-piece-rows">' + pieces.map(jPieceRowHtml).join('') + '</div>'
       : '';
-    html = '<div class="stop-card">'
-      + '<p class="stop-desc">' + esc(j.after) + '</p>'
-      + more
+
+    const whereBlock = whereText
+      ? '<details class="stop-where"><summary class="stop-where-sum">Where I saw this</summary>'
+        + '<p class="stop-where-text">' + esc(whereText) + '</p></details>'
+      : '';
+
+    html = '<div class="stop-screen-mid">'
+      + '<h2 class="stop-heading" id="stop-title" tabindex="-1">' + esc(title) + '</h2>'
+      + '<p class="stop-sentence">' + esc(mainText) + '</p>'
+      + piecesBlock
+      + whereBlock
+      + _journeyFooterHtml()
       + '</div>';
   }
 
   el.innerHTML = html;
+  _journeyWireFooter(el);
   el.querySelectorAll('.j-pickup').forEach(btn => {
     btn.onclick = () => toggleJCarriage({ title: btn.dataset.title, url: btn.dataset.url, type: btn.dataset.type });
+  });
+  requestAnimationFrame(() => {
+    if (jStep > 0) {
+      const h = el.querySelector('#stop-title');
+      if (h) h.focus({ preventScroll: true });
+    }
+    ariaAnnounce('Stop: ' + (jStep === 0 ? j.name : jStep === 1 ? j.trapName : j.keyName));
   });
 }
 
@@ -1597,46 +1798,12 @@ function getChangeTrainJourneys(n) {
 }
 
 function renderJourneyNextDep() {
+  const ow   = $('out-window');
   const el   = $('next-departures');
   const wrap = $('next-dep-wrap');
-  const ow   = $('out-window');
-  if (ow) ow.innerHTML = '';
-  if (!el) return;
-
-  if (jStep === 3) {
-    el.innerHTML = '';
-    if (wrap) wrap.hidden = true;
-    return;
-  }
-
-  if (wrap) wrap.hidden = false;
-
-  const ctLabel  = trainCopy.changeTrains || 'Change trains';
-  const changeJs = getChangeTrainJourneys(2);
-
-  el.innerHTML =
-    '<button class="btn-ride-on">' + esc(trainCopy.rideOn || 'Ride on →') + '</button>'
-    + (changeJs.length
-      ? '<div class="j-dep-other"><p class="section-label">Or change trains</p>' + changeJs.map(cj =>
-          '<button class="j-dep-ticket" data-slug="' + esc(cj.slug) + '">'
-          + '<span class="j-dep-q">' + esc(cj.question) + '</span>'
-          + '</button>'
-        ).join('') + '</div>'
-      : '');
-
-  const rideOnBtn = el.querySelector('.btn-ride-on');
-  if (rideOnBtn) {
-    rideOnBtn.onclick = () => {
-      jStep++;
-      renderJourneyAll();
-      window.scrollTo({ top: 0, behavior: 'smooth' });
-    };
-  }
-  el.querySelectorAll('.j-dep-ticket').forEach(btn => {
-    const slug    = btn.dataset.slug;
-    const targetJ = journeys.find(jj => jj.slug === slug);
-    if (targetJ) btn.onclick = () => boardJourney(targetJ, true);
-  });
+  if (ow)   ow.innerHTML   = '';
+  if (el)   el.innerHTML   = '';
+  if (wrap) wrap.hidden    = true;
 }
 
 // ── Journey carriage ──
@@ -1660,10 +1827,9 @@ function updateJourneyCarriagePanel() {
   const panel = $('carriage-panel'); if (!panel) return;
   const count = jCarriage.length;
   const itemsHtml = jCarriage.map(p => {
-    const title = p.title.length > 32 ? p.title.slice(0, 30) + '…' : p.title;
     return '<div class="cp-item">'
       + '<div class="cp-info"><span class="cp-town">' + esc(p.type) + '</span>'
-      + '<span class="cp-item-title">' + esc(title) + '</span></div>'
+      + '<span class="cp-item-title">' + esc(p.title) + '</span></div>'
       + '<button class="cp-rm" data-url="' + esc(p.url) + '" aria-label="Remove ' + esc(p.title) + '">×</button>'
       + '</div>';
   }).join('');
@@ -1687,24 +1853,56 @@ function updateJourneyCarriagePanel() {
 }
 
 function updateJourneyCarriageBar() {
-  const bar        = $('carriage-bar');
-  const chips      = $('cb-chips');
-  const combineBtn = $('cb-combine');
-  if (!bar || !chips) return;
-  bar.hidden = jCarriage.length === 0;
-  if (combineBtn) {
-    combineBtn.hidden = jCarriage.length < 2;
-    if (jCarriage.length >= 2) combineBtn.onclick = () => renderJourneyCombine();
+  const bar = $('carriage-bar');
+  if (bar) bar.hidden = true;
+
+  const openBtn = $('carriage-open');
+  if (openBtn) {
+    openBtn.textContent = 'Your carriage · ' + jCarriage.length + ' of 3';
+    openBtn.hidden = false;
+    openBtn.onclick = () => {
+      if (window.innerWidth >= 601) {
+        const panel = $('carriage-panel');
+        if (panel) { const first = panel.querySelector('button,a,[tabindex]'); if (first) first.focus(); }
+      } else {
+        openJourneyCarriageSheet();
+      }
+    };
   }
-  chips.innerHTML = jCarriage.map(p => {
-    const title = p.title.length > 24 ? p.title.slice(0, 22) + '…' : p.title;
-    return '<button class="cb-chip" data-url="' + esc(p.url) + '" aria-label="Remove ' + esc(p.title) + ' from carriage">'
-      + esc(title) + '<span class="chip-x">×</span></button>';
-  }).join('');
-  chips.querySelectorAll('.cb-chip').forEach(chip => {
-    const p = jCarriage.find(c => c.url === chip.dataset.url);
-    if (p) chip.onclick = () => toggleJCarriage(p);
+}
+
+function openJourneyCarriageSheet() {
+  const overlay = $('cp-overlay'); if (!overlay) return;
+  const sheet   = $('cp-sheet');   if (!sheet)   return;
+
+  const count = jCarriage.length;
+  const itemsHtml = count === 0
+    ? '<p class="cp-empty">Pick up pieces as you read. Up to 3 travel with you.</p>'
+    : jCarriage.map(p => {
+        return '<div class="cp-item">'
+          + '<div class="cp-info"><span class="cp-town">' + esc(p.type) + '</span>'
+          + '<span class="cp-item-title">' + esc(p.title) + '</span></div>'
+          + '<button class="cp-rm" data-url="' + esc(p.url) + '" aria-label="Remove ' + esc(p.title) + '">×</button>'
+          + '</div>';
+      }).join('');
+
+  sheet.innerHTML =
+    '<div class="cp-hd"><span class="cp-title">Your carriage</span><span class="cp-seats">' + count + ' of 3 seats</span>'
+    + '<button class="cp-sheet-close" id="cp-sheet-close" aria-label="Close carriage">✕</button></div>'
+    + '<div class="cp-items">' + itemsHtml + '</div>'
+    + (count >= 2 ? '<button class="btn-combine" id="j-sheet-combine">Combine</button>' : '');
+
+  sheet.querySelectorAll('.cp-rm').forEach(btn => {
+    const p = jCarriage.find(c => c.url === btn.dataset.url);
+    if (p) btn.onclick = () => { toggleJCarriage(p); openJourneyCarriageSheet(); };
   });
+  const closeBtn = sheet.querySelector('#cp-sheet-close');
+  if (closeBtn) closeBtn.onclick = () => { overlay.hidden = true; $('carriage-open')?.focus(); };
+  const combineBtn = sheet.querySelector('#j-sheet-combine');
+  if (combineBtn) combineBtn.onclick = () => { overlay.hidden = true; renderJourneyCombine(); };
+
+  overlay.hidden = false;
+  requestAnimationFrame(() => closeBtn?.focus());
 }
 
 // ── Journey combine sheet ──
