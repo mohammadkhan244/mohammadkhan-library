@@ -733,7 +733,7 @@ function renderStop() {
       <div class="stop-piece-rows">
         <div class="piece-row">
           <div class="piece-spine" style="background:${spine}" aria-hidden="true"></div>
-          <span class="piece-meta">${esc(metaStr)}</span>
+          <div class="piece-info"><span class="piece-meta">${esc(metaStr)}</span></div>
           <button class="piece-pickup${inCarriage ? ' picked' : ''}" data-id="${esc(s.id)}">${inCarriage ? '✓ In carriage' : 'Pick up'}</button>
         </div>
       </div>${whereHtml}${footerHtml}
@@ -822,6 +822,39 @@ function closeChangeTrain() {
 
 function renderChangeTrain() {
   const inner = $('ct-inner'); if (!inner) return;
+
+  // ── Journey mode: show other journeys, not stories ──
+  if (mode === 'journey') {
+    const others = getChangeTrainJourneys(4);
+    const jCardsHtml = others.length ? `
+    <p class="ct-label">Other trains</p>
+    <div class="rc-cards">${others.map(j => {
+      return `<button class="rc-card jct-card" data-slug="${esc(j.slug)}">
+        <div class="rc-body">
+          <span class="rc-title">${esc(j.question)}</span>
+        </div>
+      </button>`;
+    }).join('')}</div>` : '';
+
+    inner.innerHTML = `
+    <div class="ct-hd">
+      <span class="ct-title">Change trains</span>
+      <button class="ct-close" id="ct-close" aria-label="Close change trains">✕</button>
+    </div>
+    ${jCardsHtml}`;
+
+    inner.querySelector('#ct-close').onclick = closeChangeTrain;
+    inner.querySelectorAll('.jct-card').forEach(card => {
+      card.onclick = () => {
+        const j = journeys.find(x => x.slug === card.dataset.slug);
+        if (!j) return;
+        closeChangeTrain();
+        boardJourney(j, true);
+        window.scrollTo({ top: 0, behavior: 'smooth' });
+      };
+    });
+    return;
+  }
 
   const allChoices = _buildRideChoices();
   const rcHtml = allChoices.length ? `
@@ -919,11 +952,10 @@ function renderChangeTrain() {
   });
 }
 
-// ── mobile carriage bottom sheet ──
+// ── carriage sheet (bottom on phone, right panel on desktop) ──
 function openCarriageSheet() {
   const overlay = $('cp-overlay'); if (!overlay) return;
   const sheet   = $('cp-sheet');   if (!sheet)   return;
-  if (!carriage.length) return;
 
   const itemsHtml = carriage.map(s => {
     const town = townById(s.towns[0]);
@@ -944,13 +976,17 @@ function openCarriageSheet() {
       </div>`).join('')}</div>`
     : '';
 
+  const count = carriage.length;
   sheet.innerHTML = `
     <div class="cp-hd">
       <span class="cp-title">Your carriage</span>
+      <span class="cp-seats">${count} of 3 seats</span>
       <button class="cp-sheet-close" id="cp-sheet-close" aria-label="Close carriage">✕</button>
     </div>
-    <div class="cp-items">${itemsHtml}</div>
-    ${sheetDiscHtml}`;
+    ${count === 0 ? '<p class="cp-empty">Pick up stories as you go. Up to 3 pieces travel with you.</p>' : ''}
+    ${count > 0 ? `<div class="cp-items">${itemsHtml}</div>` : ''}
+    ${sheetDiscHtml}
+    <button class="btn-copy-ride" id="copy-ride">Copy link to this ride</button>`;
 
   sheet.querySelectorAll('.cp-rm').forEach(btn => {
     btn.onclick = () => {
@@ -961,6 +997,7 @@ function openCarriageSheet() {
   sheet.querySelector('#cp-sheet-close').onclick = closeCarriageSheet;
 
   overlay.hidden = false;
+  overlay.onclick = e => { if (e.target === overlay) closeCarriageSheet(); };
   requestAnimationFrame(() => { sheet.querySelector('#cp-sheet-close')?.focus(); });
 }
 
@@ -1063,32 +1100,25 @@ function renderEnding() {
 
   const talkHref  = '/work';
   const talkLabel = esc(trainCopy.startConversation || 'Start a conversation');
-  const closingLine = mode === 'journey'
-    ? esc(curJourney?.after || trainCopy.endingLine || 'Try it on one you heard this week.')
-    : 'Try it on one you heard this week.';
+
+  const iframeHtml = `<div class="ride-embed-wrap"><iframe src="https://think-better-nine.vercel.app/embed" class="ride-embed-frame" title="The Reasoning Machine" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms"></iframe></div>`;
+  const tryItHtml  = `<p class="ride-ending-line">Try it on one you heard this week.</p>`;
+  const afterHtml  = (mode === 'journey' && curJourney?.after)
+    ? `<p class="ride-ending-line">${esc(curJourney.after)}</p>`
+    : '';
+  const firstScreenContent = mode === 'journey'
+    ? `${afterHtml}${qHtml}${tryItHtml}${iframeHtml}`
+    : `${qHtml}${tryItHtml}${iframeHtml}`;
 
   el.innerHTML = `<div class="ride-ending-inner">
     <div class="ending-first-screen">
-      ${qHtml}
-      <p class="ride-ending-line">${closingLine}</p>
-      <div class="ride-embed-wrap">
-        <iframe
-          src="https://think-better-nine.vercel.app/embed"
-          class="ride-embed-frame"
-          title="The Reasoning Machine"
-          loading="lazy"
-          sandbox="allow-scripts allow-same-origin allow-forms"
-        ></iframe>
-      </div>
+      ${firstScreenContent}
     </div>
     <div class="ride-ending-actions">
       <button class="btn-ride-action" id="copy-ride-end">Copy link to ride</button>
       <button class="btn-ride-action" id="another-q-btn">Ride another line</button>
+      <button class="btn-ride-action" id="share-ride">Share ride</button>
     </div>
-    <button class="btn-share-ride" id="share-ride" aria-label="Share this ride">
-      <svg width="13" height="13" viewBox="0 0 16 16" fill="none" aria-hidden="true"><path d="M1 5.5A1.5 1.5 0 0 1 2.5 4h11A1.5 1.5 0 0 1 15 5.5v5A1.5 1.5 0 0 1 13.5 12h-11A1.5 1.5 0 0 1 1 10.5v-5z" stroke="currentColor" stroke-width="1.5"/><path d="M5.5 4v8" stroke="currentColor" stroke-width="1.2" stroke-dasharray="1.5 1.5"/></svg>
-      <span class="btn-label">Share ride</span>
-    </button>
     <a href="${talkHref}" class="ride-conv-link">${talkLabel}</a>
   </div>`;
   el.hidden = false;
@@ -1367,14 +1397,7 @@ function updateCarriageBar() {
   if (openBtn) {
     openBtn.textContent = `Your carriage · ${carriage.length} of 3`;
     openBtn.hidden = false;
-    openBtn.onclick = () => {
-      if (window.innerWidth >= 601) {
-        const panel = $('carriage-panel');
-        if (panel) { const first = panel.querySelector('button,a,[tabindex]'); if (first) first.focus(); }
-      } else {
-        openCarriageSheet();
-      }
-    };
+    openBtn.onclick = openCarriageSheet;
   }
 }
 
@@ -1685,8 +1708,10 @@ function jPieceRowHtml(p) {
   const metaStr = [p.f || p.type, p.w ? 'week ' + String(p.w).padStart(3,'0') : ''].filter(Boolean).join(', ');
   return '<div class="piece-row">'
     + '<div class="piece-spine" style="background:' + spine + '" aria-hidden="true"></div>'
+    + '<div class="piece-info">'
     + titleEl
     + '<span class="piece-meta">' + esc(metaStr) + '</span>'
+    + '</div>'
     + '<button class="piece-pickup j-pickup' + (picked ? ' picked' : '') + '" data-url="' + esc(p.url) + '" data-title="' + esc(p.title) + '" data-type="' + esc(p.type) + '">'
     + (picked ? '✓ In carriage' : 'Pick up')
     + '</button></div>';
@@ -1860,14 +1885,7 @@ function updateJourneyCarriageBar() {
   if (openBtn) {
     openBtn.textContent = 'Your carriage · ' + jCarriage.length + ' of 3';
     openBtn.hidden = false;
-    openBtn.onclick = () => {
-      if (window.innerWidth >= 601) {
-        const panel = $('carriage-panel');
-        if (panel) { const first = panel.querySelector('button,a,[tabindex]'); if (first) first.focus(); }
-      } else {
-        openJourneyCarriageSheet();
-      }
-    };
+    openBtn.onclick = openJourneyCarriageSheet;
   }
 }
 
@@ -1890,7 +1908,8 @@ function openJourneyCarriageSheet() {
     '<div class="cp-hd"><span class="cp-title">Your carriage</span><span class="cp-seats">' + count + ' of 3 seats</span>'
     + '<button class="cp-sheet-close" id="cp-sheet-close" aria-label="Close carriage">✕</button></div>'
     + '<div class="cp-items">' + itemsHtml + '</div>'
-    + (count >= 2 ? '<button class="btn-combine" id="j-sheet-combine">Combine</button>' : '');
+    + (count >= 2 ? '<button class="btn-combine" id="j-sheet-combine">Combine</button>' : '')
+    + '<button class="btn-copy-ride" id="copy-ride">Copy link to this journey</button>';
 
   sheet.querySelectorAll('.cp-rm').forEach(btn => {
     const p = jCarriage.find(c => c.url === btn.dataset.url);
@@ -1902,6 +1921,7 @@ function openJourneyCarriageSheet() {
   if (combineBtn) combineBtn.onclick = () => { overlay.hidden = true; renderJourneyCombine(); };
 
   overlay.hidden = false;
+  overlay.onclick = e => { if (e.target === overlay) { overlay.hidden = true; $('carriage-open')?.focus(); } };
   requestAnimationFrame(() => closeBtn?.focus());
 }
 

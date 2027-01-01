@@ -1320,7 +1320,7 @@ for (const wvp of WELCOME_CHECK_VPS) {
     { name: '1280x700', width: 1280, height: 700  },
   ];
 
-  async function checkStopFits(page, vpName, theme, rideLabel, stopLabel, seenCuts) {
+  async function checkStopFits(page, vpName, theme, rideLabel, stopLabel, seenCuts, vpHeight = 844) {
     // 1. No vertical scrolling needed
     const { scrollH, innerH } = await page.evaluate(() =>
       ({ scrollH: document.scrollHeight, innerH: window.innerHeight })
@@ -1438,6 +1438,75 @@ for (const wvp of WELCOME_CHECK_VPS) {
           `${rideLabel} @${stopLabel}: "${q.slice(0, 100)}"`);
       }
     }
+
+    // NO_CLIPPING: every element inside #train-ride (except iframe) with a clipping
+    // overflow value must not actually clip content (scrollHeight > clientHeight+2)
+    const clipIssues = await page.evaluate(() => {
+      const root = document.getElementById('train-ride');
+      if (!root || root.hidden) return [];
+      const BAD  = new Set(['hidden', 'auto', 'scroll', 'clip']);
+      const VOID = new Set(['IFRAME','HR','BR','IMG','INPUT','AREA','BASE','COL','EMBED','LINK','META','PARAM','SOURCE','TRACK','WBR']);
+      const v = [];
+      function walk(el) {
+        if (VOID.has(el.tagName)) return;
+        if (el.classList.contains('sr-only')) return;
+        const cs   = getComputedStyle(el);
+        const axes = [cs.overflow, cs.overflowX, cs.overflowY];
+        if (axes.some(a => BAD.has(a))) {
+          const clips = el.scrollHeight > el.clientHeight + 2 || el.scrollWidth > el.clientWidth + 2;
+          if (clips) v.push({ tag: el.tagName, id: el.id || '', cls: String(el.className||'').replace(/\s+/g,' ').slice(0,60), ov: axes.join('/') });
+        }
+        for (const c of el.children) walk(c);
+      }
+      for (const c of root.children) walk(c);
+      return v.slice(0, 6);
+    });
+    for (const c of clipIssues) {
+      const key = `NO_CLIPPING|${c.cls}|${c.ov}`;
+      if (seenCuts.has(key)) continue;
+      seenCuts.add(key);
+      flag('/train', vpName, theme, 'NO_CLIPPING',
+        `${rideLabel} @${stopLabel}: <${c.tag}${c.id ? '#'+c.id : ''} class="${c.cls}"> overflow:${c.ov}`);
+    }
+
+    // REACHABLE: scroll to bottom, wait for smooth-scroll, verify buttons are above tab bar
+    await page.evaluate(() => {
+      const rm = document.querySelector('.ride-main');
+      if (rm && rm.scrollHeight > rm.clientHeight) rm.scrollTop = rm.scrollHeight;
+      else window.scrollTo(0, Math.max(document.body.scrollHeight, document.documentElement.scrollHeight));
+    });
+    await page.waitForTimeout(500);
+
+    const tbH = vpName.startsWith('390') ? 52 : 0;
+    const reachSels = ['.btn-ride-q', '#btn-ride-q', '.btn-change-trains', '.stop-where-text'];
+    const reachIssues = await page.evaluate(({ tbH, vpH, sels }) => {
+      const root = document.getElementById('train-ride');
+      if (!root || root.hidden) return [];
+      const areaBottom = vpH - tbH;
+      const v = [];
+      for (const sel of sels) {
+        for (const el of root.querySelectorAll(sel)) {
+          if (el.closest('[hidden]')) continue;
+          const r = el.getBoundingClientRect();
+          if (r.width === 0 && r.height === 0) continue;
+          if (r.bottom > areaBottom) {
+            v.push({ sel, text: el.textContent.trim().slice(0,40), bottom: Math.round(r.bottom), limit: Math.round(areaBottom) });
+          }
+        }
+      }
+      return v.slice(0, 6);
+    }, { tbH, vpH: vpHeight, sels: reachSels });
+    for (const r of reachIssues) {
+      flag('/train', vpName, theme, 'REACHABLE',
+        `${rideLabel} @${stopLabel}: "${r.sel}" bottom=${r.bottom}px > limit=${r.limit}px`);
+    }
+
+    // Scroll back to top after REACHABLE
+    await page.evaluate(() => {
+      const rm = document.querySelector('.ride-main');
+      if (rm) rm.scrollTop = 0;
+      window.scrollTo(0, 0);
+    });
   }
 
   for (const rfvp of RF_VPS) {
@@ -1511,7 +1580,7 @@ for (const wvp of WELCOME_CHECK_VPS) {
           }
 
           let stopNum = 1;
-          await checkStopFits(ridePage, rfvp.name, rfTheme, rideLabel, `stop${stopNum}`, seenCuts);
+          await checkStopFits(ridePage, rfvp.name, rfTheme, rideLabel, `stop${stopNum}`, seenCuts, rfvp.height);
 
           let atEnd = false;
           for (let step = 0; step < 20; step++) {
@@ -1523,7 +1592,7 @@ for (const wvp of WELCOME_CHECK_VPS) {
               await ridePage.evaluate(() => window.scrollTo(0, 0));
               stopNum++;
               if (!await ridePage.$('#ride-ending:not([hidden])')) {
-                await checkStopFits(ridePage, rfvp.name, rfTheme, rideLabel, `stop${stopNum}`, seenCuts);
+                await checkStopFits(ridePage, rfvp.name, rfTheme, rideLabel, `stop${stopNum}`, seenCuts, rfvp.height);
               } else {
                 atEnd = true; break;
               }
@@ -1564,6 +1633,36 @@ for (const wvp of WELCOME_CHECK_VPS) {
                   `${rideLabel} @ending: top 120px of tool frame not visible (fTop=${ec.fTop} vh=${ec.vh})`);
               }
             }
+
+            // REACHABLE @ending: scroll to bottom, verify action buttons above tab bar
+            await ridePage.evaluate(() => {
+              const rm = document.querySelector('.ride-main');
+              if (rm && rm.scrollHeight > rm.clientHeight) rm.scrollTop = rm.scrollHeight;
+              else window.scrollTo(0, Math.max(document.body.scrollHeight, document.documentElement.scrollHeight));
+            });
+            await ridePage.waitForTimeout(500);
+            const tbHEnd = rfvp.name.startsWith('390') ? 52 : 0;
+            const endReach = await ridePage.evaluate(({ tbH, vpH }) => {
+              const root = document.getElementById('train-ride');
+              if (!root || root.hidden) return [];
+              const areaBottom = vpH - tbH;
+              const v = [];
+              for (const sel of ['.btn-ride-action', '.ride-conv-link']) {
+                for (const el of root.querySelectorAll(sel)) {
+                  if (el.closest('[hidden]')) continue;
+                  const r = el.getBoundingClientRect();
+                  if (r.width === 0 && r.height === 0) continue;
+                  if (r.bottom > areaBottom) {
+                    v.push({ sel, text: el.textContent.trim().slice(0,40), bottom: Math.round(r.bottom), limit: Math.round(areaBottom) });
+                  }
+                }
+              }
+              return v.slice(0, 6);
+            }, { tbH: tbHEnd, vpH: rfvp.height });
+            for (const r of endReach) {
+              flag('/train', rfvp.name, rfTheme, 'REACHABLE',
+                `${rideLabel} @ending: "${r.sel}" bottom=${r.bottom}px > limit=${r.limit}px`);
+            }
           }
         } catch (e) {
           flag('/train', rfvp.name, rfTheme, 'RIDE_FITS',
@@ -1572,6 +1671,155 @@ for (const wvp of WELCOME_CHECK_VPS) {
 
         await ridePage.close();
         process.stdout.write(' ✓\n');
+      }
+
+      await ctx.close();
+    }
+  }
+}
+
+// ── CHANGE_TRAINS: tap first card, verify panel closes + correct mode ────────
+{
+  const CT_VPS = [
+    { name: '390',  width: 390,  height: 844  },
+    { name: '1280', width: 1280, height: 700  },
+  ];
+
+  for (const ctvp of CT_VPS) {
+    for (const ctTheme of THEMES) {
+      const ctx = await browser.newContext({
+        viewport: { width: ctvp.width, height: ctvp.height },
+        deviceScaleFactor: 2,
+      });
+
+      async function ctSetupPage(thm) {
+        const p = await ctx.newPage();
+        await p.addInitScript(({ t }) => {
+          try { localStorage.setItem('theme', t); localStorage.setItem('welcomed', '1'); } catch(_) {}
+        }, { t: thm });
+        return p;
+      }
+
+      // ── A. Journey ride ──────────────────────────────────────────────────────
+      {
+        const page = await ctSetupPage(ctTheme);
+        process.stdout.write(`  change-trains journey ${ctvp.name} ${ctTheme} …`);
+        try {
+          try { await page.goto(BASE_URL + '/train', { waitUntil: 'networkidle', timeout: 30_000 }); }
+          catch { await page.goto(BASE_URL + '/train', { waitUntil: 'domcontentloaded', timeout: 30_000 }); }
+          await page.waitForTimeout(800);
+          if (!await page.waitForFunction(() => !!window.__train, { timeout: 5_000 }).catch(() => false)) {
+            await page.addScriptTag({ url: BASE_URL + '/train.js' });
+            await page.waitForFunction(() => !!window.__train, { timeout: 5_000 }).catch(() => {});
+          }
+
+          const firstSlug = await page.evaluate(() => {
+            try { return JSON.parse(document.getElementById('train-data').textContent).journeys[0]?.slug || null; }
+            catch { return null; }
+          });
+
+          if (!firstSlug) {
+            flag('/train', ctvp.name, ctTheme, 'CHANGE_TRAINS', 'journey: could not get first journey slug');
+          } else {
+            try { await page.goto(BASE_URL + '/train?j=' + firstSlug, { waitUntil: 'networkidle', timeout: 30_000 }); }
+            catch { await page.goto(BASE_URL + '/train?j=' + firstSlug, { waitUntil: 'domcontentloaded', timeout: 30_000 }); }
+            await page.waitForTimeout(800);
+            await page.waitForFunction(() => !!window.__train, { timeout: 5_000 }).catch(() => {});
+            await page.waitForTimeout(400);
+
+            // Advance to stop 2 (change trains button appears at later stops)
+            const rq = await page.$('#btn-ride-q');
+            if (rq) { await rq.click(); await page.waitForTimeout(600); }
+
+            const ctBtn = await page.$('.btn-change-trains');
+            if (!ctBtn) {
+              flag('/train', ctvp.name, ctTheme, 'CHANGE_TRAINS', 'journey: .btn-change-trains not found at stop 2');
+            } else {
+              await ctBtn.click();
+              await page.waitForTimeout(400);
+              const panelOpen = await page.$('#ct-panel:not([hidden])');
+              if (!panelOpen) {
+                flag('/train', ctvp.name, ctTheme, 'CHANGE_TRAINS', 'journey: ct-panel did not open');
+              } else {
+                const jBefore = await page.evaluate(() => new URLSearchParams(location.search).get('j'));
+                const card = await page.$('#ct-inner .jct-card, #ct-inner .rc-card, #ct-inner button:not(#ct-close)');
+                if (!card) {
+                  flag('/train', ctvp.name, ctTheme, 'CHANGE_TRAINS', 'journey: no card found in ct-inner');
+                } else {
+                  await card.click();
+                  await page.waitForTimeout(500);
+                  const { jAfter, stillOpen } = await page.evaluate(() => ({
+                    jAfter:   new URLSearchParams(location.search).get('j'),
+                    stillOpen: !document.getElementById('ct-panel')?.hidden,
+                  }));
+                  if (stillOpen) flag('/train', ctvp.name, ctTheme, 'CHANGE_TRAINS', 'journey: panel stayed open after tapping card');
+                  if (!jAfter || jAfter === jBefore) {
+                    flag('/train', ctvp.name, ctTheme, 'CHANGE_TRAINS',
+                      `journey: URL did not update to a different journey (before=?j=${jBefore} after=?j=${jAfter})`);
+                  }
+                }
+              }
+            }
+          }
+        } catch (e) {
+          flag('/train', ctvp.name, ctTheme, 'CHANGE_TRAINS', `journey: error — ${e.message.slice(0, 120)}`);
+        }
+        process.stdout.write(' ✓\n');
+        await page.close();
+      }
+
+      // ── B. Story ride ────────────────────────────────────────────────────────
+      {
+        const page = await ctSetupPage(ctTheme);
+        process.stdout.write(`  change-trains story  ${ctvp.name} ${ctTheme} …`);
+        try {
+          try { await page.goto(BASE_URL + '/train', { waitUntil: 'networkidle', timeout: 30_000 }); }
+          catch { await page.goto(BASE_URL + '/train', { waitUntil: 'domcontentloaded', timeout: 30_000 }); }
+          await page.waitForTimeout(800);
+          if (!await page.waitForFunction(() => !!window.__train, { timeout: 5_000 }).catch(() => false)) {
+            await page.addScriptTag({ url: BASE_URL + '/train.js' });
+            await page.waitForFunction(() => !!window.__train, { timeout: 5_000 }).catch(() => {});
+          }
+          await page.waitForTimeout(400);
+
+          const boardBtn = await page.$('#board-random');
+          if (boardBtn) { await boardBtn.click(); await page.waitForTimeout(800); }
+
+          // Advance to stop 2
+          const rq = await page.$('#btn-ride-q');
+          if (rq) { await rq.click(); await page.waitForTimeout(600); }
+
+          const stopBefore = await page.evaluate(() => (document.getElementById('current-stop')?.textContent || '').trim().slice(0, 200));
+          const ctBtn = await page.$('.btn-change-trains');
+          if (!ctBtn) {
+            flag('/train', ctvp.name, ctTheme, 'CHANGE_TRAINS', 'story: .btn-change-trains not found at stop 2');
+          } else {
+            await ctBtn.click();
+            await page.waitForTimeout(400);
+            const panelOpen = await page.$('#ct-panel:not([hidden])');
+            if (!panelOpen) {
+              flag('/train', ctvp.name, ctTheme, 'CHANGE_TRAINS', 'story: ct-panel did not open');
+            } else {
+              const card = await page.$('#ct-inner .rc-card, #ct-inner .jct-card, #ct-inner button:not(#ct-close)');
+              if (!card) {
+                flag('/train', ctvp.name, ctTheme, 'CHANGE_TRAINS', 'story: no card found in ct-inner');
+              } else {
+                await card.click();
+                await page.waitForTimeout(500);
+                const { stopAfter, stillOpen } = await page.evaluate(() => ({
+                  stopAfter:  (document.getElementById('current-stop')?.textContent || '').trim().slice(0, 200),
+                  stillOpen:  !document.getElementById('ct-panel')?.hidden,
+                }));
+                if (stillOpen) flag('/train', ctvp.name, ctTheme, 'CHANGE_TRAINS', 'story: panel stayed open after tapping card');
+                if (stopAfter === stopBefore) flag('/train', ctvp.name, ctTheme, 'CHANGE_TRAINS', 'story: stop content did not change after tapping card');
+              }
+            }
+          }
+        } catch (e) {
+          flag('/train', ctvp.name, ctTheme, 'CHANGE_TRAINS', `story: error — ${e.message.slice(0, 120)}`);
+        }
+        process.stdout.write(' ✓\n');
+        await page.close();
       }
 
       await ctx.close();
@@ -1595,7 +1843,7 @@ const lines = [
 if (findings.length === 0) {
   lines.push('All checks passed. ✓');
 } else {
-  const ORDER = ['OVERFLOW', 'MULTIPLE_PRIMARY', 'LOW_CONTRAST', 'TEXT_TOO_SMALL', 'SENTENCE_TOO_SMALL', 'TAP_TARGET', 'TAB_OVERLAP', 'QUOTE_MISSING', 'QUOTE_BEHIND_TAB', 'PILL_MISSING', 'PILL_MISPOSITIONED', 'CHILD_OVERFLOW', 'SHEET_BTN_BEHIND_TAB', 'READER_BTN_OVERFLOW', 'READER_SHEET_OVERFLOW', 'READER_NOT_OPENED', 'STOP_OW_GAP', 'CURATED_KIND_MISSING', 'CURATED_WHY_MISSING', 'CURATED_WHY_CLIPPED', 'TRAIN_END_Q_EMPTY', 'TRAIN_DATA_MISSING', 'TRAIN_DATA_PARSE', 'RIDE_LAYOUT', 'RIDE_FITS', 'NOTHING_CUT', 'RIDE_TAP', 'QUESTION_STANDS_ALONE', 'WELCOME_TOP_CLIPPED', 'WELCOME_UNREACHABLE_END', 'WELCOME_START_MISSING', 'WELCOME_START_UNREACHABLE', 'WELCOME_SUB_MISSING', 'WELCOME_SUB_PANEL', 'WELCOME_SUB_FIELD_MISSING', 'WELCOME_SUB_FIELD_INVISIBLE', 'WELCOME_NO_CHILD', 'WELCOME_NO_INNER', 'WELCOME_NO_LAST', 'CLIPPED_TEXT', 'IMG_NO_ALT', 'NO_STEP_LABELS', 'CONSOLE_ERROR'];
+  const ORDER = ['OVERFLOW', 'MULTIPLE_PRIMARY', 'LOW_CONTRAST', 'TEXT_TOO_SMALL', 'SENTENCE_TOO_SMALL', 'TAP_TARGET', 'TAB_OVERLAP', 'QUOTE_MISSING', 'QUOTE_BEHIND_TAB', 'PILL_MISSING', 'PILL_MISPOSITIONED', 'CHILD_OVERFLOW', 'SHEET_BTN_BEHIND_TAB', 'READER_BTN_OVERFLOW', 'READER_SHEET_OVERFLOW', 'READER_NOT_OPENED', 'STOP_OW_GAP', 'CURATED_KIND_MISSING', 'CURATED_WHY_MISSING', 'CURATED_WHY_CLIPPED', 'TRAIN_END_Q_EMPTY', 'TRAIN_DATA_MISSING', 'TRAIN_DATA_PARSE', 'RIDE_LAYOUT', 'CHANGE_TRAINS', 'RIDE_FITS', 'NO_CLIPPING', 'NOTHING_CUT', 'RIDE_TAP', 'REACHABLE', 'QUESTION_STANDS_ALONE', 'WELCOME_TOP_CLIPPED', 'WELCOME_UNREACHABLE_END', 'WELCOME_START_MISSING', 'WELCOME_START_UNREACHABLE', 'WELCOME_SUB_MISSING', 'WELCOME_SUB_PANEL', 'WELCOME_SUB_FIELD_MISSING', 'WELCOME_SUB_FIELD_INVISIBLE', 'WELCOME_NO_CHILD', 'WELCOME_NO_INNER', 'WELCOME_NO_LAST', 'CLIPPED_TEXT', 'IMG_NO_ALT', 'NO_STEP_LABELS', 'CONSOLE_ERROR'];
   const byType = {};
   for (const f of findings) (byType[f.type] = byType[f.type] ?? []).push(f);
 
