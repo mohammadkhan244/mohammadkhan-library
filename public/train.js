@@ -1102,7 +1102,7 @@ function renderEnding() {
   const talkLabel = esc(trainCopy.startConversation || 'Start a conversation');
 
   const iframeHtml = `<div class="ride-embed-wrap"><iframe src="https://think-better-nine.vercel.app/embed" class="ride-embed-frame" title="The Reasoning Machine" loading="lazy" sandbox="allow-scripts allow-same-origin allow-forms"></iframe></div>`;
-  const tryItHtml  = `<p class="ride-ending-line">Try it on one you heard this week.</p>`;
+  const tryItHtml  = `<p class="ride-ending-line">Heard someone sound very sure this week? Paste what they said. See if it holds up.</p>`;
   const afterHtml  = (mode === 'journey' && curJourney?.after)
     ? `<p class="ride-ending-line">${esc(curJourney.after)}</p>`
     : '';
